@@ -194,8 +194,14 @@ const sendList = (client, jid, opts, sendOpts) => send(client, jid, opts, null, 
 
 const sendButtons = (client, jid, opts, sendOpts) => send(client, jid, opts, opts.buttons.map(toNativeButton), sendOpts);
 
+// Rich cards ride on WhatsApp's bot-forward relay. A normal account accepts the
+// relay without an error and the phone then drops it, so the text must always be
+// the thing that goes out. They stay available behind RICH_CARDS for accounts
+// where they render.
+const richEnabled = () => enabled() && config.RICH_CARDS === true;
+
 async function sendTable(client, jid, { title, headers, rows, tables, footer, text, mentions }, { quoted = null } = {}) {
-  if (enabled()) {
+  if (richEnabled()) {
     try {
       return await require("./rich-response").sendRichTable(client, jid, { title, headers, rows, tables, footer, quoted });
     } catch (err) {
@@ -206,7 +212,7 @@ async function sendTable(client, jid, { title, headers, rows, tables, footer, te
 }
 
 async function sendCard(client, jid, { blocks, text, mentions }, { quoted = null } = {}) {
-  if (enabled()) {
+  if (richEnabled()) {
     try {
       return await require("./rich-response").sendRichMarkdown(client, jid, { blocks, quoted });
     } catch (err) {
@@ -216,4 +222,4 @@ async function sendCard(client, jid, { blocks, text, mentions }, { quoted = null
   return client.sendMessage(jid, { text, ...(mentions?.length ? { mentions } : {}) }, quoted ? { quoted } : {});
 }
 
-module.exports = { enabled, cmd, clip, sendInteractive, sendLegacyList, sendList, sendButtons, sendTable, sendCard, LIMITS };
+module.exports = { enabled, richEnabled, cmd, clip, sendInteractive, sendLegacyList, sendList, sendButtons, sendTable, sendCard, LIMITS };

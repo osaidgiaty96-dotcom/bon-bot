@@ -295,7 +295,11 @@ Module(
     let cmdmenu = final.trim();
     const used = bytesToSize(os.freemem());
     const total = bytesToSize(os.totalmem());
-    const totalUsers = await getTotalUserCount();
+    // never let a cold database hold the menu: if the count is slow, send the menu without it
+    const totalUsers = await Promise.race([
+      getTotalUserCount().catch(() => "?"),
+      new Promise((resolve) => setTimeout(() => resolve("?"), 2500)),
+    ]);
     const infoParts = config.BOT_INFO.split(";");
     const botName = infoParts[0] || Lang.MY_BOT;
     const botOwner = infoParts[1] || Lang.NA;
@@ -318,39 +322,24 @@ Module(
     const menu = Lang.MENU.replace(/\{(\w+)\}/g, (all, key) => (key in fill ? fill[key] : all));
     const menuFooter = Lang.MENU_FOOTER.replaceAll("{p}", handlerPrefix).replaceAll("{channel}", config.SUPPORT_GROUP || "");
     const menuText = `${menu}\n\n${menuFooter}`;
+    // The full menu goes out as text, first and on its own. It must never wait on
+    // an upload or on the picture, and it must arrive even when those fail.
     try {
-      let image;
-      const stored = mediaRef(imageSetting);
-      if (imageSetting === "default" || stored) {
-        if (stored) image = (await loadMedia(stored))?.data;
-        image ??= await fs.promises.readFile(path.join(__dirname, "utils", "images", "default.png"));
-      } else {
-        image = { url: imageSetting };
-      }
-      if (require("../core/ui").enabled()) {
-        try {
-          const header = Lang.MENU_CARD.replace(/\{(\w+)\}/g, (all, key) => (key in fill ? fill[key] : all));
-          const body = image.url ? Buffer.from(await (await fetch(image.url)).arrayBuffer()) : image;
-          await require("../core/rich-response").sendRichImage(message.client, message.jid, {
-            image: body,
-            title: header,
-            tables,
-            footer: menuFooter,
-          });
-          await sendChannelButtons(message, handlerPrefix);
-          return;
-        } catch (error) {
-          console.error("[ui] rich menu failed, falling back to the image:", error.message);
-        }
-      }
-      await message.client.sendMessage(message.jid, { image, caption: menuText });
-      await sendChannelButtons(message, handlerPrefix);
+      await message.client.sendMessage(message.jid, { text: menuText });
     } catch (error) {
-      console.error("Error sending menu:", error);
-      await message.client.sendMessage(message.jid, {
-        text: menuText,
-      });
+      console.error("Error sending menu text:", error.message);
     }
+    // Then, best effort, the picture he set with .setimage (the shipped default is skipped).
+    if (imageSetting !== "default") {
+      try {
+        const stored = mediaRef(imageSetting);
+        const image = stored ? (await loadMedia(stored))?.data : { url: imageSetting };
+        if (image) await message.client.sendMessage(message.jid, { image });
+      } catch (error) {
+        console.error("[menu] picture skipped:", error.message);
+      }
+    }
+    await sendChannelButtons(message, handlerPrefix);
   }
 );
 Module(
