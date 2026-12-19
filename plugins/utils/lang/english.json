@@ -1109,14 +1109,17 @@
       "TIKTOK_DESC": "TikTok video downloader",
       "TIKTOK_USAGE": ".tiktok reply or link",
       "NEED_TIKTOK": "_Need a TikTok URL_",
-      "PIN10_DESC": "Ten images for a description, as an album he can swipe, then pick one by number",
+      "PIN10_DESC": "Ten pictures for a description, in a swipeable carousel with a Choose button on each card",
       "PIN10_USAGE": ".pin خلفيات انمي\n.pin cats, 10",
       "PIN10_NEED": "_What should I look for? Example:_ `.pin خلفيات انمي`",
       "PIN10_SEARCHING": "_Looking for images of_ *{}* …",
       "PIN10_NONE": "_No images found for_ *{}*_. Try other words._",
       "PIN10_ALBUM": "*{} images for «{}»*\n_Swipe through them, then reply with the number you want._",
       "PIN10_PICK": "_Reply with a number from 1 to {} to get that image in full quality._",
-      "PIN10_PICK_FAILED": "_That image could not be downloaded. Send_ `.pin` _again._"
+      "PIN10_PICK_FAILED": "_That image could not be downloaded. Send_ `.pin` _again._",
+      "PIN10_CAROUSEL": "Found {} pictures for \"{}\". Swipe and tap Choose on the one you want.",
+      "PIN10_CARD_BUTTON": "Choose",
+      "PIN10_PICK_EXPIRED": "That list expired. Run `.pin` again for fresh pictures."
     },
     "commands": {
       "INFO_DESC": "Gives command information",

@@ -568,6 +568,9 @@ class Message extends Base {
   async sendButtons(opts, { quoted = this.data } = {}) {
     return require("../ui").sendButtons(this.client, this.jid, opts, { quoted });
   }
+  async sendCarousel(opts, { quoted = this.data } = {}) {
+    return require("../ui").sendCarousel(this.client, this.jid, opts, { quoted });
+  }
 
   async sendTable(opts, { quoted = this.data } = {}) {
     return require("../ui").sendTable(this.client, this.jid, opts, { quoted });

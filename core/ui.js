@@ -190,6 +190,44 @@ async function sendLegacyList(client, jid, opts, { quoted = null } = {}) {
   return waMessage;
 }
 
+// A carousel: swipeable cards, each one a picture with its own button. A tap
+// comes back as the button id, which normalize.js turns into command text, so
+// every card button is a real command. Baileys builds this from the
+// interactiveMessage.carouselMessage field; when that field is missing from the
+// payload the card list would arrive empty, so that case throws and the caller
+// falls back to a plain album.
+async function sendCarousel(client, jid, { title = "", body = "", footer = "", cards = [] }, { quoted = null } = {}) {
+  if (!Array.isArray(cards) || cards.length === 0) throw new Error("A carousel needs at least one card");
+  const { generateWAMessageFromContent } = await loadBaileys();
+  const built = [];
+  for (const card of cards.slice(0, 10)) {
+    const media = await prepareHeaderMedia(client, { image: card.image });
+    if (!media) throw new Error("a card picture could not be prepared");
+    built.push({
+      header: { title: card.header || "", hasMediaAttachment: true, ...media },
+      body: { text: card.body || "" },
+      footer: { text: card.footer || "" },
+      nativeFlowMessage: {
+        buttons: buildInteractiveButtons([{ text: card.buttonText || "اختار", id: card.id }]),
+        messageVersion: 1,
+      },
+    });
+  }
+  const content = {
+    interactiveMessage: {
+      body: { text: body || title || "" },
+      footer: { text: footer || "" },
+      carouselMessage: { cards: built, messageVersion: 1 },
+    },
+  };
+  const userJid = client.user?.id || client.user?.jid;
+  const waMessage = generateWAMessageFromContent(jid, content, { quoted: quoted || undefined, userJid });
+  const cardCount = waMessage?.message?.interactiveMessage?.carouselMessage?.cards?.length || 0;
+  if (!cardCount) throw new Error("this Baileys build dropped the carousel payload");
+  await client.relayMessage(jid, waMessage.message, { messageId: waMessage.key.id });
+  return waMessage;
+}
+
 const sendList = (client, jid, opts, sendOpts) => send(client, jid, opts, null, sendOpts, sendLegacyList);
 
 const sendButtons = (client, jid, opts, sendOpts) => send(client, jid, opts, opts.buttons.map(toNativeButton), sendOpts);
@@ -222,4 +260,4 @@ async function sendCard(client, jid, { blocks, text, mentions }, { quoted = null
   return client.sendMessage(jid, { text, ...(mentions?.length ? { mentions } : {}) }, quoted ? { quoted } : {});
 }
 
-module.exports = { enabled, richEnabled, cmd, clip, sendInteractive, sendLegacyList, sendList, sendButtons, sendTable, sendCard, LIMITS };
+module.exports = { enabled, richEnabled, cmd, clip, sendInteractive, sendLegacyList, sendList, sendButtons, sendCarousel, sendTable, sendCard, LIMITS };

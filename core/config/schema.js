@@ -27,6 +27,7 @@ const entries = {
   DISABLE_EVAL: { type: "bool", default: "" },
   BUTTONS: { type: "bool", default: true },
   RICH_CARDS: { type: "bool", default: false },
+  PIN_CAROUSEL: { type: "bool", default: true },
   NOLOG: { type: "string", default: false, scope: "global" },
   DISABLED_COMMANDS: {
     type: "string",

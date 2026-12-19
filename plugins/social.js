@@ -17,6 +17,8 @@ const {
 const axios = require("axios");
 const { getString } = require("./utils/lang");
 const Lang = getString("social");
+const config = require("../config");
+const { helpPrefix } = require("../core/plugins/registry");
 
 const INSTAGRAM_HOSTS = new Set(["instagram.com", "www.instagram.com", "instagr.am"]);
 
@@ -420,27 +422,79 @@ Module(
 
     PIN_PICKS.set(message.jid, { query, urls: picked.map((p) => p.url), at: Date.now() });
 
-    // one album he can swipe through; if the album cannot be built, send them one by one
-    try {
-      await message.client.albumMessage(
-        message.jid,
-        picked.map((p, index) => ({
-          image: p.buffer,
-          ...(index === 0 ? { caption: Lang.PIN10_ALBUM.format(picked.length, query) } : {}),
-        })),
-        message.data
-      );
-    } catch (error) {
-      console.error("[pin] album failed, sending one by one:", error.message);
-      for (const p of picked) {
-        try {
-          await message.sendMessage({ image: p.buffer }, "image");
-        } catch (inner) {
-          console.error("[pin] single image failed:", inner.message);
+    // what he asked for: a swipeable carousel, every card a picture with an
+    // "اختار" button under it, and a tap sends that picture alone in full quality.
+    // If the carousel is refused or cannot be built, the album goes instead, and
+    // if the album fails too the pictures go one by one: he never gets nothing.
+    let sentCarousel = false;
+    if (config.PIN_CAROUSEL !== false) {
+      try {
+        await message.sendCarousel({
+          body: Lang.PIN10_CAROUSEL.format(picked.length, query),
+          footer: config.SUPPORT_GROUP || "",
+          cards: picked.map((p, index) => ({
+            image: p.buffer,
+            body: `${index + 1} / ${picked.length}`,
+            buttonText: Lang.PIN10_CARD_BUTTON,
+            id: `${helpPrefix()}pinpick ${index + 1}`,
+          })),
+        });
+        sentCarousel = true;
+      } catch (error) {
+        console.error("[pin] carousel refused, sending the album:", error.message);
+      }
+    }
+    if (!sentCarousel) {
+      try {
+        await message.client.albumMessage(
+          message.jid,
+          picked.map((p, index) => ({
+            image: p.buffer,
+            ...(index === 0 ? { caption: Lang.PIN10_ALBUM.format(picked.length, query) } : {}),
+          })),
+          message.data
+        );
+      } catch (error) {
+        console.error("[pin] album failed, sending one by one:", error.message);
+        for (const p of picked) {
+          try {
+            await message.sendMessage({ image: p.buffer }, "image");
+          } catch (inner) {
+            console.error("[pin] single image failed:", inner.message);
+          }
         }
       }
     }
-    await message.sendReply(Lang.PIN10_PICK.format(picked.length));
+    if (!sentCarousel) {
+      await message.sendReply(Lang.PIN10_PICK.format(picked.length));
+    }
+  }
+);
+
+// a card button: sends the picture of that card alone, in full quality
+Module(
+  {
+    pattern: "pinpick ?(.*)",
+    excludeFromCommands: true,
+  },
+  async (message, match) => {
+    const entry = PIN_PICKS.get(message.jid);
+    if (!entry) return await message.sendReply(Lang.PIN10_PICK_EXPIRED);
+    if (Date.now() - entry.at > PIN_PICK_TTL) {
+      PIN_PICKS.delete(message.jid);
+      return await message.sendReply(Lang.PIN10_PICK_EXPIRED);
+    }
+    const chosen = parseInt(String(match[1] || "").trim(), 10);
+    if (!Number.isFinite(chosen) || chosen < 1 || chosen > entry.urls.length) return;
+    PIN_PICKS.delete(message.jid);
+    try {
+      const buffer = await getBuffer(entry.urls[chosen - 1]);
+      if (!isJpegOrPng(buffer)) throw new Error("not a jpeg/png");
+      await message.sendMessage({ image: buffer }, "image");
+    } catch (error) {
+      console.error("[pin] chosen image failed:", error.message);
+      await message.sendReply(Lang.PIN10_PICK_FAILED);
+    }
   }
 );
 
