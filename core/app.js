@@ -289,13 +289,6 @@ async function boot() {
   try {
     await initializeDatabase();
     console.log("- Database initialized");
-    // the command numbers are frozen here, on the first boot that has a database
-    try {
-      const count = await commandNumbers.load();
-      console.log(`- Command numbers ready (${count})`);
-    } catch (error) {
-      console.error("[numbers] failed to prepare the command numbers:", error.message);
-    }
     logger.info("Database initialized successfully.");
   } catch (dbError) {
     console.error(
@@ -314,6 +307,14 @@ async function boot() {
 
   await loadBaileys();
   await require("./handler").ready;
+
+  // now the commands exist: freeze their numbers in the database
+  try {
+    const count = await commandNumbers.load();
+    console.log(`- Command numbers ready (${count})`);
+  } catch (error) {
+    console.error("[numbers] failed to prepare the command numbers:", error.message);
+  }
 
   const manager = new BotManager();
   // the control page reads connection state from here
