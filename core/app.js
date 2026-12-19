@@ -8,6 +8,7 @@ const lifecycle = require("./lifecycle");
 const config = require("../config");
 const { SESSION, logger } = config;
 const { initializeDatabase } = require("./database");
+const commandNumbers = require("./plugins/numbers");
 const { BotManager } = require("./session/manager");
 const { getQueueLength } = require("./store");
 const { handleRoute, keyWarning } = require("./http-routes");
@@ -23,7 +24,7 @@ const {
 const toMB = (bytes) => Math.round(bytes / 1024 / 1024);
 
 // which build is actually running: the deploy path is checked against this
-const BUILD = "2026-12-19 19:45 image-buffer";
+const BUILD = "2026-12-19 19:20 numbers+mention";
 
 function buildStatus(manager) {
   const mem = process.memoryUsage();
@@ -288,6 +289,13 @@ async function boot() {
   try {
     await initializeDatabase();
     console.log("- Database initialized");
+    // the command numbers are frozen here, on the first boot that has a database
+    try {
+      const count = await commandNumbers.load();
+      console.log(`- Command numbers ready (${count})`);
+    } catch (error) {
+      console.error("[numbers] failed to prepare the command numbers:", error.message);
+    }
     logger.info("Database initialized successfully.");
   } catch (dbError) {
     console.error(

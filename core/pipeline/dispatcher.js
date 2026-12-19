@@ -232,6 +232,16 @@ function runCommand(cmd, env, disabled, pattern) {
 
 function dispatch(env) {
   env.parsedText = applyAlias(parseText(env.text));
+  // .12 runs the command that owns number 12, through the same path as its name
+  if (/^\d{1,3}$/.test(env.parsedText)) {
+    try {
+      const { nameForNumber } = require("../plugins/numbers");
+      const target = nameForNumber(env.parsedText);
+      if (target) env.parsedText = target;
+    } catch (error) {
+      console.error("[numbers] could not resolve the command number:", error.message);
+    }
+  }
   const disabled = disabledCommandList();
   const groupOff = env.jid.endsWith("@g.us") && !groupOn(groupAccess(), env.jid) && !isOwnerMessage(env);
   for (const cmd of commands) {

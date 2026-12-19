@@ -109,6 +109,28 @@ function commandName(cmd) {
   return String(source).match(/[a-z0-9]+/i)?.[0].toLowerCase() ?? "";
 }
 
+// A number per command, so a member can type .12 instead of a long name.
+// The list is the typeable command names sorted alphabetically: nothing is
+// hand-assigned, so the same command keeps the same number across restarts.
+let numberCache = { size: -1, names: [], byNumber: new Map(), byName: new Map() };
+function commandNumbers() {
+  const typeable = commands.filter((c) => c.pattern && !c.on);
+  if (numberCache.size === typeable.length) return numberCache;
+  const names = [...new Set(typeable.map(commandName).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b, "en"),
+  );
+  const byNumber = new Map();
+  const byName = new Map();
+  names.forEach((name, index) => {
+    byNumber.set(index + 1, name);
+    byName.set(name, index + 1);
+  });
+  numberCache = { size: typeable.length, names, byNumber, byName };
+  return numberCache;
+}
+const numberOf = (name) => commandNumbers().byName.get(String(name || "").toLowerCase()) || 0;
+const nameForNumber = (n) => commandNumbers().byNumber.get(Number(n)) || "";
+
 function Module(info, func) {
   const route = info.http ? httpRoute(info, func) : null;
   // without an explicit fromMe, follow MODE at dispatch time (enumerable getter so plugins
@@ -197,6 +219,9 @@ module.exports = {
   helpPrefix,
   patternFor,
   commandName,
+  commandNumbers,
+  numberOf,
+  nameForNumber,
   setCurrentSource,
   withSource,
   unload,

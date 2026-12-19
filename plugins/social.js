@@ -441,7 +441,7 @@ Module(
     const inGroup = String(message.jid || "").endsWith("@g.us");
     let sentCarousel = false;
     let delivered = false;
-    if (config.PIN_CAROUSEL !== false) {
+    if (!inGroup && config.PIN_CAROUSEL !== false) {
       try {
         await withTimeout(
           message.sendCarousel({

@@ -7,6 +7,7 @@ const { commands, Module } = require("../main");
 const { VERSION } = require("../config");
 const config = require("../config");
 const { helpPrefix, commandName } = require("../core/plugins/registry");
+const commandNumbers = require("../core/plugins/numbers");
 const os = require("os");
 const path = require("path");
 const fs = require("fs");
@@ -422,8 +423,9 @@ Module(
       const rows = cmd_obj[n].map((x) => {
         const name = x.trim();
         const desc = shortDesc(name, descByName[name]);
-        // the command stays whole and Latin, the Arabic sits to its right
-        return `${RLM}${handlerPrefix}${name}${desc ? ` · ${desc}` : ""}`;
+        const number = commandNumbers.numberOf(name);
+        // the number he can type, then the command, then the Arabic beside it
+        return `${RLM}${number ? `${number}. ` : ""}${handlerPrefix}${name}${desc ? ` · ${desc}` : ""}`;
       });
       const count = rows.length;
       const emoji = SECTION_EMOJI[n] || "📂";
@@ -572,6 +574,12 @@ Module(
       sectionCount: types.length,
       speedText,
     });
+    // a real mention of the member who typed .menu: WhatsApp renders an @ only
+    // when the number is in the message's mention list, so it goes in the send
+    const mentionJid = message.sender || "";
+    const mentionTag = mentionJid ? `@${String(mentionJid).split("@")[0]}` : message.senderName || "";
+    const cardText = mentionTag ? `👋 ${mentionTag}\n\n${card}` : card;
+
     // three buttons, like the tidy menus he likes: the sections, the help, the developer
     // three buttons: the sections, the developer card, and the channel as a real
     // tap target (WhatsApp allows three, and the channel link is what he uses)
@@ -586,7 +594,7 @@ Module(
       // a list message whose one button opens the sheet. WhatsApp cannot put a
       // picture on a list message, so the picture is its own message and the list
       // follows it: same button, same mechanism as «≡ فتح الإعدادات».
-      const fallback = `${card}\n\n${numberedText}\n\n${hintLine}`;
+      const fallback = `${cardText}\n\n${numberedText}\n\n${hintLine}`;
       // two buttons on the card, each of the kind that does the job:
       // «≡ فتح الأقسام» opens the section picker as a native sheet, and
       // «قناة البوت» is a real link button that opens the channel directly.
@@ -622,7 +630,13 @@ Module(
         await require("../core/ui").sendInteractive(
           message.client,
           message.jid,
-          { title: card, footer: "", image: media, buttons },
+          {
+            title: cardText,
+            footer: "",
+            image: media,
+            buttons,
+            ...(mentionJid ? { contextInfo: { mentionedJid: [mentionJid] } } : {}),
+          },
           { quoted: message.data }
         );
         sentCard = true;
@@ -635,7 +649,9 @@ Module(
         try {
           await message.client.sendMessage(
             message.jid,
-            media ? { image: media, caption: fallback } : { text: fallback }
+            media
+              ? { image: media, caption: fallback, ...(mentionJid ? { mentions: [mentionJid] } : {}) }
+              : { text: fallback, ...(mentionJid ? { mentions: [mentionJid] } : {}) }
           );
         } catch (error) {
           console.error("[menu] text fallback failed:", error.message);
