@@ -393,6 +393,9 @@ Module(
     const asked = String(match[1] || message.reply_message?.text || "").trim();
     if (!asked) return await message.sendReply(Lang.PIN10_NEED);
     const query = asked.split(",")[0].trim();
+    // every stage leaves a line, so a silence can be read from the log afterwards
+    const pinStarted = Date.now();
+    console.log(`[pin] start "${query}" in ${message.jid?.endsWith("@g.us") ? "group" : "dm"}`);
 
     await message.sendReply(Lang.PIN10_SEARCHING.format(query));
     // the search itself gets a ceiling: three image engines in a row can hold the
@@ -497,6 +500,7 @@ Module(
         }
       }
     }
+    console.log(`[pin] done in ${Date.now() - pinStarted}ms, delivered=${delivered}, carousel=${sentCarousel}`);
     if (!sentCarousel) {
       // always a closing line, even when every send failed
       await message
