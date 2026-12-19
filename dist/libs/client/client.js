@@ -498,9 +498,9 @@ export class Client extends EventEmitter {
         };
         Chisato.ev?.on("connection.update", async (connections) => {
             const { lastDisconnect, connection, qr } = connections;
-            if (qr && !pairMode) {
-                if (pairPending) {
-                    this.logger.status("pairing", "Waiting for the pairing code to be entered on the phone (QR ignored).");
+            if (qr) {
+                if (pairPending || process.env.PAIRING_NUMBER) {
+                    this.logger.status("pairing", "Waiting for the pairing code to be typed on the phone (QR output suppressed on this build).");
                 }
                 else {
                     this.logger.status("connect", "QR Code received! Please scan the QR code below:");
