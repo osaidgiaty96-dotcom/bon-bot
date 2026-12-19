@@ -183,10 +183,16 @@ async function sendLegacyList(client, jid, opts, { quoted = null } = {}) {
   if (!listMessage.sections.length) throw new Error("A list needs at least one row");
   const userJid = client.user?.id || client.user?.jid;
   const waMessage = generateWAMessageFromContent(jid, { listMessage }, { quoted: quoted || undefined, userJid });
+  // evidence for the log: what the library actually built, and what it relayed
+  const rowCount = listMessage.sections.reduce((n, sec) => n + sec.rows.length, 0);
+  console.log(
+    `[list] built listType=${listMessage.listType} sections=${listMessage.sections.length} rows=${rowCount} button="${listMessage.buttonText}"`,
+  );
   await client.relayMessage(jid, waMessage.message, {
     messageId: waMessage.key.id,
     additionalNodes: [getButtonArgs({ listMessage: true })],
   });
+  console.log(`[list] relayed type=${Object.keys(waMessage.message || {}).join(",") || "none"}`);
   return waMessage;
 }
 

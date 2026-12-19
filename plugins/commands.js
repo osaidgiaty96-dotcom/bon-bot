@@ -311,7 +311,10 @@ Module(
 
 Module(
   {
-    pattern: "menu",
+    // the capture group is what makes a tapped button work: the button sends
+    // ".menu sections" back as text, and without the group the handler never
+    // sees the word, so it re-sent the card instead of the list
+    pattern: "menu ?(.*)",
     use: "utility",
     desc: Lang.MENU_DESC,
   },
@@ -366,7 +369,8 @@ Module(
       .map((sec) => `${sec.index}. ${sec.title} (${sec.count})`)
       .join("\n");
     // .menu sections -> the numbered list; .menu 3 or .menu download -> that section
-    const asked = String(match || "").trim().toLowerCase();
+    const asked = String(match?.[1] || "").trim().toLowerCase();
+    if (asked) console.log(`[menu] requested: ${asked}`);
     if (asked === "rest" || asked === "باقي") {
       const tail = numbered.length > 10 ? numbered.slice(9) : [];
       return await message.client.sendMessage(message.jid, {
