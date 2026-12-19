@@ -192,6 +192,21 @@ Module(
   async (m, match) => {
     const number = cleanNumber(String(match[1] || "").replace(/[^0-9]/g, ""));
     console.log(`[pair] request from ${m.sender || m.jid} for ${number || "(no number)"}`);
+    // off until it is proven it cannot disturb the running session: pairing the
+    // number this bot is already using makes WhatsApp replace the current device
+    if (process.env.PAIR_OPEN !== "true") {
+      return await m.sendReply(
+        Lang.PAIR_OFF ||
+          "_الأمر هذا مسدود مؤقتاً حتى نتأكد أنه ما كيأثرش على اتصال البوت._",
+      );
+    }
+    // the number this bot already runs as can never be paired as a second device
+    const own = currentBot()?.authState?.hasAccountId?.() ? currentBot().authState.getAccountId() : null;
+    if (own && number === own) {
+      return await m.sendReply(
+        Lang.PAIR_SELF || "_هادا هو الرقم اللي كيخدم بيه البوت. عطي رقم آخر._",
+      );
+    }
     if (!isPhoneNumber(number)) return await m.sendReply(Lang.BAD_NUMBER);
 
     const last = pairRequests.get(m.sender || m.jid) || 0;
