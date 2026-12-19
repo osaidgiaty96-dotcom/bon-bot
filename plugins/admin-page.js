@@ -189,7 +189,7 @@ async function renderDash() {
       <input id="img" type="file" accept="image/png,image/jpeg,image/webp">
       <button id="up">رفع الصورة</button>
       <div class="msg" id="imgmsg"></div>
-      <div class="hint">أقصى حجم \${Math.round(MAXMB)} ميغابايت. تُستعمل في .menu.</div>
+      <div class="hint">أقصى حجم __MAXMB__ ميغابايت. تُستعمل في .menu.</div>
     </div>
     <div class="card">
       <h2>السجل</h2>
@@ -229,7 +229,7 @@ async function renderDash() {
 renderDash();
 </script>
 </body>
-</html>`;
+</html>`.replace("__MAXMB__", String(MAXMB));
 }
 
 const MAXMB = Math.round((MAX_MEDIA_BYTES || 8 * 1024 * 1024) / 1048576);
