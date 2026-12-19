@@ -499,8 +499,13 @@ export class Client extends EventEmitter {
         Chisato.ev?.on("connection.update", async (connections) => {
             const { lastDisconnect, connection, qr } = connections;
             if (qr && !pairMode) {
-                this.logger.status("connect", "QR Code received! Please scan the QR code below:");
-                qrcode.generate(qr, { small: true });
+                if (pairPending) {
+                    this.logger.status("pairing", "Waiting for the pairing code to be entered on the phone (QR ignored).");
+                }
+                else {
+                    this.logger.status("connect", "QR Code received! Please scan the QR code below:");
+                    qrcode.generate(qr, { small: true });
+                }
             }
             if (connection === "connecting") {
                 this.logger.info(`Registered ${commands.size} Commands — connecting...`);
@@ -512,8 +517,8 @@ export class Client extends EventEmitter {
                 this.logger.warn(`WhatsApp connection closed (${reason}): ${lastDisconnect?.error?.message || "Unknown error"}`);
                 switch (reason) {
                     case DisconnectReason.restartRequired:
-                        this.logger.status(`${reason}`, "Restart required — restarting for a clean socket; the pending code is kept.");
-                        setTimeout(() => process.exit(0), 300);
+                        this.logger.status(`${reason}`, "Restart required — reconnecting in-process and keeping the pending code.");
+                        scheduleReconnect(`${reason}`, { backoff: false });
                         break;
                     case DisconnectReason.connectionReplaced:
                         this.logger.status(`${reason}`, "Connection Replaced! Another session is using this number. Auto-reconnect stopped to avoid a session conflict.");
