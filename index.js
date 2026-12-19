@@ -9,6 +9,14 @@ if (fs.existsSync("./config.env")) {
   require("dotenv").config({ path: "./config.env" });
 }
 
+// No request may hang a command. axios has no timeout of its own, so one slow
+// endpoint held the reply forever and looked like a dead command. This caps every
+// call that does not set its own, and the ones that do keep their own value.
+try {
+  const axios = require("axios");
+  if (!axios.defaults.timeout) axios.defaults.timeout = 25000;
+} catch (_) {}
+
 // ---------------------------------------------------------------------------
 // Supervisor.
 //
