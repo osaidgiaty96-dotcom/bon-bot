@@ -23,7 +23,7 @@ const {
 const toMB = (bytes) => Math.round(bytes / 1024 / 1024);
 
 // which build is actually running: the deploy path is checked against this
-const BUILD = "2026-12-19 18:58 fresh-code+copycode";
+const BUILD = "2026-12-19 19:05 pin-selftest";
 
 function buildStatus(manager) {
   const mem = process.memoryUsage();
@@ -46,12 +46,75 @@ function buildStatus(manager) {
   };
 }
 
+// Temporary: run the .pin path exactly as the handler does, from the host itself,
+// and report how long each stage took. It sends no WhatsApp message; it exists so
+// the timing can be measured instead of guessed. Removed once verified.
+let pinSelftestBusy = false;
+async function runPinSelftest(query) {
+  if (!query) return { error: "q is required" };
+  if (pinSelftestBusy) return { error: "busy" };
+  pinSelftestBusy = true;
+  const started = Date.now();
+  try {
+    const { gis } = require("../plugins/utils/gis");
+    const { withTimeout, collectImages } = require("./net");
+    const Lang = require("../plugins/utils/lang").getString("social");
+    const isJpegOrPng = (buf) =>
+      buf && buf.length > 3 && ["ffd8ff", "89504e"].includes(buf.subarray(0, 3).toString("hex"));
+    const result = { query, searchMs: 0, found: 0, collectMs: 0, picked: 0, totalMs: 0, reply: "" };
+    let found = [];
+    let slow = false;
+    const tSearch = Date.now();
+    try {
+      found = await withTimeout(gis(query, 30), 20000, "[pin] search");
+    } catch (error) {
+      slow = /timed out/i.test(String(error.message));
+      result.searchError = error.message;
+    }
+    result.searchMs = Date.now() - tSearch;
+    result.found = Array.isArray(found) ? found.length : 0;
+    if (!result.found) {
+      const none = String(Lang.PIN10_NONE || "").replace("{query}", query);
+      result.reply = slow ? String(Lang.PIN10_SLOW || none) : none;
+      result.totalMs = Date.now() - started;
+      return result;
+    }
+    const tCollect = Date.now();
+    const picked = await collectImages(found, 10, {
+      deadlineMs: 25000,
+      perImageMs: 8000,
+      concurrency: 5,
+      validate: isJpegOrPng,
+    });
+    result.collectMs = Date.now() - tCollect;
+    result.picked = picked.length;
+    result.reply = picked.length ? `album of ${picked.length}` : String(Lang.PIN10_NONE || "none");
+    result.totalMs = Date.now() - started;
+    return result;
+  } catch (error) {
+    return { query, error: error.message, totalMs: Date.now() - started };
+  } finally {
+    pinSelftestBusy = false;
+  }
+}
+
 function createServer(manager) {
   return http.createServer((req, res) => {
     const path = (req.url || "").split("?")[0];
     if (path === "/health") {
       res.writeHead(200, { "Content-Type": "text/plain" });
       res.end("OK");
+    } else if (path === "/selftest/pin") {
+      const q = new URL(req.url, "http://localhost").searchParams.get("q") || "";
+      runPinSelftest(q)
+        .then((out) => {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(out));
+        })
+        .catch((error) => {
+          res.writeHead(500, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: error.message }));
+        });
     } else if (path === "/status") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify(buildStatus(manager)));
