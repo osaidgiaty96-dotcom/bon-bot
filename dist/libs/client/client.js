@@ -470,9 +470,16 @@ export class Client extends EventEmitter {
                 : Math.min(RECONNECT_MAX_DELAY_MS, RECONNECT_BASE_DELAY_MS * 2 ** tryConnect) + Math.floor(Math.random() * 1000);
             tryConnect++;
             this.logger.status(label, `Reconnecting in ${Math.round(delay / 1000)}s (attempt ${tryConnect})...`);
-            this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = setTimeout(async () => {
                 this.reconnectTimer = null;
-                this.connect();
+                try {
+                    await this.connect();
+                }
+                catch (error) {
+                    this.logger.warn(`Reconnect failed: ${error instanceof Error ? error.message : String(error)}`);
+                    this.reconnectTimer = null;
+                    scheduleReconnect("retry", { backoff: false });
+                }
             }, delay);
         };
         Chisato.ev?.on("connection.update", async (connections) => {
