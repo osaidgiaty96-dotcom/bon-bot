@@ -111,9 +111,11 @@ function runBot() {
   // minutes, and the first command after that pays a multi-second wake-up.
   // A trivial query every few minutes keeps it running.
   if (process.env.DATABASE_URL) {
-    const { sequelize } = require("./core/db");
+    const { sequelize, withDbRetry } = require("./core/db");
     const timer = setInterval(() => {
-      sequelize.query("SELECT 1").catch(() => {});
+      // the retry also repairs the pool when the host suspended the database,
+      // so the next real message does not land on a dead socket
+      withDbRetry(() => sequelize.query("SELECT 1")).catch(() => {});
     }, 4 * 60 * 1000);
     if (timer.unref) timer.unref();
   }

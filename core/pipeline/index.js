@@ -41,7 +41,18 @@ const chain = compose(middleware);
 async function handle(raw, sock) {
   const env = normalize(raw, sock);
   if (!env) return;
-  await chain(env, dispatch);
+  try {
+    await chain(env, dispatch);
+  } catch (error) {
+    // a suspended Postgres connection must not cost the user their message:
+    // reset the pool and run the same message through once more
+    const { withDbRetry, isConnectionError } = require("../db");
+    if (!isConnectionError(error)) throw error;
+    console.error("[pipeline] database connection lost, retrying the message once");
+    await withDbRetry(async () => {
+      await chain(env, dispatch);
+    });
+  }
 }
 
 module.exports = { compose, handle, middleware };

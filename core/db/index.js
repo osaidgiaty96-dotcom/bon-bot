@@ -150,11 +150,19 @@ const sequelize = (() => {
     // only DEBUG=true: a string like "frame" is not a valid sequelize logger
     logging: DEBUG === true,
     pool: {
-      max: 20,
-      min: 5,
+      max: 10,
+      min: 0,
       acquire: 30000,
-      idle: 10000,
+      idle: 5000,
     },
+  });
+  // Neon's free tier suspends its compute when it looks idle, which kills the
+  // sockets we already hold. Every query on a dead socket then fails with
+  // "Connection terminated unexpectedly" and the message handler gives up, so
+  // the bot looks like it stopped answering. Keep the pool small and short
+  // lived, and let callers retry once after resetting it.
+  pg.connectionManager?.pool?.on?.("error", (err) => {
+    console.error("[db] pool error:", err?.message || err);
   });
   const opts = pg.options.dialectOptions;
   if (useSsl && opts.ssl !== false && !["verify-ca", "verify-full"].includes(opts.sslmode)) {
@@ -163,4 +171,33 @@ const sequelize = (() => {
   return pg;
 })();
 
-module.exports = { sequelize, DATABASE_URL, SQLITE_PATH, applySQLiteResilience };
+const CONNECTION_ERROR =
+  /Connection terminated|ECONNRESET|ETIMEDOUT|EPIPE|terminating connection|server closed the connection|Client has encountered a connection error/i;
+
+function isConnectionError(error) {
+  const text = `${error?.message || ""} ${error?.parent?.message || ""} ${error?.original?.message || ""}`;
+  return CONNECTION_ERROR.test(text);
+}
+
+async function resetPool(instance = sequelize) {
+  try {
+    await instance.connectionManager?.close?.();
+    console.error("[db] connection lost, pool reset");
+  } catch (err) {
+    console.error("[db] pool reset failed:", err?.message || err);
+  }
+}
+
+// run a database-backed step; if the socket died under it, reset the pool and
+// try exactly once more, so one suspended connection does not lose the message
+async function withDbRetry(run, instance = sequelize) {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isConnectionError(error)) throw error;
+    await resetPool(instance);
+    return await run();
+  }
+}
+
+module.exports = { sequelize, DATABASE_URL, SQLITE_PATH, applySQLiteResilience, withDbRetry, isConnectionError, resetPool };
