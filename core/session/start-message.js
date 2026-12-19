@@ -38,13 +38,30 @@ function updateText(n) {
   return getString("start_message").UPDATED.format(n.version) + (lines ? `\n\n${lines}` : "");
 }
 
+// the two words he sees on the start message, in Arabic
+const MODE_AR = { public: "عام", private: "خاص" };
+const LANG_AR = {
+  arabic: "العربية",
+  english: "الإنجليزية",
+  french: "الفرنسية",
+  spanish: "الإسبانية",
+  turkish: "التركية",
+  indonesian: "الإندونيسية",
+  brazilian: "البرتغالية",
+  chinese: "الصينية",
+  hinglish: "الهنجليزية",
+  manglish: "المنغليش",
+};
+
 function buildStartMessage(config, n = null) {
   const p = prefixOf(config);
+  const mode = String(config.MODE || "public").toLowerCase();
+  const lang = String(config.LANGUAGE || "arabic").toLowerCase();
   return (
     (n ? `${updateText(n)}\n\n` : `*_${config.BOT_NAME || "BON BOT"} يعمل الآن!_*\n\n`) +
     `_الإصدار:_ *v${version}*\n` +
-    `_الوضع:_ *${capitalizeFirstLetter(config.MODE || "public")}*\n` +
-    `_اللغة:_ *${capitalizeFirstLetter(config.LANGUAGE || "arabic")}*\n` +
+    `_الوضع:_ *${MODE_AR[mode] || capitalizeFirstLetter(mode)}*\n` +
+    `_اللغة:_ *${LANG_AR[lang] || capitalizeFirstLetter(lang)}*\n` +
     `_البادئة:_ *${config.HANDLERS || "none"}*\n\n` +
     `_استعمل_ \`${p}settings\` _لعرض وتغيير كل الإعدادات._` +
     (process.env.DATABASE_URL
@@ -74,10 +91,10 @@ async function sendStartMessage(sock, cfg = config) {
       target,
       {
         text,
-        footer: "Interactive buttons are on · use at your own risk",
+        footer: "الأزرار التفاعلية مفعّلة · الاستخدام على مسؤوليتك",
         buttons: [
-          { text: "⚙️ Settings", id: `${p}settings` },
-          { text: "📜 Menu", id: `${p}menu` },
+          { text: "⚙️ الإعدادات", id: `${p}settings` },
+          { text: "📜 القائمة", id: `${p}menu` },
         ],
       },
       { force: true },

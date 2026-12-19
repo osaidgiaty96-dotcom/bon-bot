@@ -101,11 +101,76 @@ const CATEGORIES = [
   },
 ];
 
+
+// Arabic labels: what he sees in .settings, in his own language. Keys keep their
+// English names because they are the real setting names; only the words change.
+const AR_CATEGORY = {
+  General: "عام",
+  "Presence & read": "الحضور والقراءة",
+  Status: "الحالات",
+  "Private chats": "الخاص",
+  Calls: "المكالمات",
+  Groups: "المجموعات",
+  Media: "الوسائط",
+  System: "النظام",
+};
+const AR_SETTING = {
+  MODE: ["وضع البوت", "من يستطيع استخدام الأوامر"],
+  GROUP_ACCESS: ["المجموعات المسموحة", "في أي مجموعات يقدر الأعضاء يستعملو الأوامر"],
+  EPHEMERAL_HOURS: ["الرسائل المؤقتة", "بشحال من ساعة تختفي رسائل البوت (خالي = مطفي)"],
+  HANDLERS: ["بادئات الأوامر", "الحروف اللي كتبدا بيها الأوامر"],
+  MULTI_HANDLERS: ["بادئات متعددة", "أكثر من بادئة، مفصولة بفاصلة"],
+  LANGUAGE: ["اللغة", "لغة ردود البوت"],
+  BOT_NAME: ["اسم البوت", ""],
+  BOT_INFO: ["معلومات البوت", "الاسم؛المطور؛الصورة"],
+  BUTTONS: ["الأزرار التفاعلية", "تجريبية، الاستخدام على مسؤوليتك"],
+  ALWAYS_ONLINE: ["دائماً متصل", ""],
+  READ_MESSAGES: ["قراءة كل الرسائل", ""],
+  READ_COMMAND: ["قراءة الأوامر", ""],
+  CMD_REACTION: ["تفاعل على الأوامر", ""],
+  AUTO_READ_STATUS: ["مشاهدة الحالات", "يشوف الحالات بوحدو"],
+  AUTO_LIKE_STATUS: ["إعجاب بالحالات", ""],
+  STATUS_LIKE_EMOJI: ["إيموجي الإعجاب", "إيموجي واحد ولا أكثر، بحال ❤️,🤍"],
+  DIS_PM: ["إطفاء البوت فالخاص", ""],
+  PMB_VAR: ["حظر الخاص", "يحظر اللي كيصيفط فالخاص"],
+  PMB: ["رسالة الحظر", ""],
+  PM_ANTISPAM: ["مانع السبام فالخاص", ""],
+  ANTISPAM_COUNT: ["حد السبام", "رسائل/ثواني، بحال 6/10"],
+  REJECT_CALLS: ["رفض المكالمات", "يرفض المكالمات بوحدو"],
+  CALL_REJECT_MESSAGE: ["رسالة رفض المكالمة", ""],
+  CALL_VOICEMAIL: ["البريد الصوتي", "يجاوب على المكالمات اللي فوتتي وكيصيفط ليك التسجيل"],
+  CALL_VOICEMAIL_DELAY: ["تأخير البريد الصوتي", ""],
+  CALL_VOICEMAIL_SECONDS: ["مدة التسجيل", "بشحال من ثانية"],
+  CALL_VOICEMAIL_GREETING: ["تحية البريد الصوتي", "النص اللي كيتقرا؛ رُد على تسجيل صوتي بـ .voicemail greeting باش تستعملو"],
+  CALL_VOICEMAIL_AI: ["فرز المكالمات بالذكاء الاصطناعي", "مساعد كيهدر مع اللي كيتصل (خاص GEMINI_API_KEY)"],
+  CALL_VOICEMAIL_NOTE: ["تعليمات الفرز", "شنو يقول ويدير المساعد فالمكالمات"],
+  ADMIN_ACCESS: ["أدمن المجموعات", "أدمن المجموعة يقدر يستعمل أوامر المجموعة فكل مجموعة"],
+  ANTI_DELETE: ["مانع الحذف", "يرجع الرسائل المحذوفة"],
+  WARN: ["حد التحذيرات", ""],
+  AUTOMUTE_MSG: ["رسالة الكتم التلقائي", ""],
+  AUTOUNMUTE_MSG: ["رسالة فك الكتم التلقائي", ""],
+  STICKER_DATA: ["حزمة الستيكر", "الحزمة؛المؤلف؛الإيموجي"],
+  FORCE_STICKER_DATA: ["استعمال الحزمة دائماً", "كل ستيكر كيديرو البوت كياخد الحزمة"],
+  AUDIO_DATA: ["بيانات الصوت", "العنوان؛الفنان؛رابط الصورة"],
+  AUTO_UPDATE: ["التحديث التلقائي", ""],
+  DISABLE_START_MESSAGE: ["إطفاء رسالة التشغيل", ""],
+  DISABLE_EVAL: ["منع تنفيذ الكود", "كيمنع تشغيل الكود بـ >"],
+  CMD_TIMEOUT: ["مدة الأمر (ثانية)", ""],
+  CMD_CONCURRENCY: ["عدد الأوامر فنفس الوقت", ""],
+  MAX_RECONNECT_ATTEMPTS: ["حد محاولات الاتصال", ""],
+};
+
+const localized = (item) => {
+  const a = AR_SETTING[item.key];
+  if (!a) return item;
+  return { ...item, title: a[0], ...(a[1] ? { desc: a[1] } : {}) };
+};
+
 const byKey = new Map();
 for (const cat of CATEGORIES) {
   for (const item of cat.items) {
     Object.freeze(item);
-    byKey.set(item.key, { ...item, category: cat.name });
+    byKey.set(item.key, { ...localized(item), category: AR_CATEGORY[cat.name] || cat.name });
   }
 }
 
@@ -113,7 +178,11 @@ const TRUE_WORDS = new Set(["true", "on", "1", "yes"]);
 const isOn = (value) => value === true || TRUE_WORDS.has(String(value ?? "").trim().toLowerCase());
 
 function settingsCatalog() {
-  return CATEGORIES;
+  return CATEGORIES.map((cat) => ({
+    ...cat,
+    name: AR_CATEGORY[cat.name] || cat.name,
+    items: cat.items.map(localized),
+  }));
 }
 
 const byAlias = new Map();
