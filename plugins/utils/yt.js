@@ -25,10 +25,13 @@ const { getString } = require("./lang");
 const Lang = getString("yt");
 
 const tempDir = () => getTempSubdir("yt");
-const VIDEO_SIZE_LIMIT = 150 * 1024 * 1024;
+const VIDEO_SIZE_LIMIT = 80 * 1024 * 1024;
+const AUDIO_HARD_CAP = 60 * 1024 * 1024;
+const DOWNLOAD_TIMEOUT_MS = 180 * 1000;
+const MIN_FREE_DISK_MB = 250;
 const DEFAULT_MAX_DURATION_MIN = 60;
 // WhatsApp accepts documents up to 2 GB, so the download cap sits there, not at the inline-video limit
-const DEFAULT_MAX_SIZE_MB = 2000;
+const DEFAULT_MAX_SIZE_MB = 60;
 const YOUTUBE_HOSTS = new Set([
   "youtube.com",
   "www.youtube.com",
@@ -107,6 +110,28 @@ function limitError(message) {
   return error;
 }
 
+
+// every download step gets a ceiling: a promise that never settles and a file
+// bigger than the host can hold are both ways this command used to kill the bot
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function freeDiskMb(dir) {
+  try {
+    const { statfs } = fs.promises;
+    if (typeof statfs !== "function") return Infinity;
+    const st = await statfs(dir);
+    return Math.round((Number(st.bavail) * Number(st.bsize)) / 1024 / 1024);
+  } catch (_) {
+    return Infinity;
+  }
+}
+
 function assertWithinLimits(info, formats = []) {
   const maxMinutes = parseInt(config.MAX_YT_DURATION, 10) > 0 ? parseInt(config.MAX_YT_DURATION, 10) : DEFAULT_MAX_DURATION_MIN;
   const maxMb = parseInt(config.MAX_YT_SIZE, 10) > 0 ? parseInt(config.MAX_YT_SIZE, 10) : DEFAULT_MAX_SIZE_MB;
@@ -180,7 +205,15 @@ async function downloadVideo(url, quality = "360p") {
     info.formats.find((f) => f.type === "audio"),
   ]);
 
-  const dl = await engine.download(info.videoId, "video", target);
+  const free = await freeDiskMb(tempDir());
+  if (free < MIN_FREE_DISK_MB) {
+    throw limitError(Lang.NO_DISK || `_القرص عامر (باقي ${free} ميغا). مسح شوية وعاود._`);
+  }
+  const dl = await withTimeout(
+    engine.download(info.videoId, "video", target),
+    DOWNLOAD_TIMEOUT_MS * 2,
+    "download",
+  );
   const output = path.join(tempDir(), `video_${stamp()}.mp4`);
   try {
     await muxTracks(dl, output);
@@ -194,10 +227,24 @@ async function downloadVideo(url, quality = "360p") {
 }
 
 async function downloadAudio(url, { best = false, onInfo } = {}) {
-  const info = await getVideoInfo(url);
+  const info = await withTimeout(getVideoInfo(url), 60000, "search");
   assertWithinLimits(info, [info.formats.find((f) => f.type === "audio")]);
+  const free = await freeDiskMb(tempDir());
+  if (free < MIN_FREE_DISK_MB) {
+    throw limitError(Lang.NO_DISK || `_القرص عامر (باقي ${free} ميغا). مسح شوية وعاود._`);
+  }
   if (onInfo) await onInfo(info);
-  const dl = await engine.download(info.videoId, "audio", undefined, { bestAudio: best });
+  const dl = await withTimeout(
+    engine.download(info.videoId, "audio", undefined, { bestAudio: best }),
+    DOWNLOAD_TIMEOUT_MS,
+    "download",
+  );
+  // a file past the cap is removed and refused, never handed to ffmpeg or uploaded
+  const size = fs.existsSync(dl.audioPath) ? fs.statSync(dl.audioPath).size : 0;
+  if (size > AUDIO_HARD_CAP) {
+    try { fs.unlinkSync(dl.audioPath); } catch (_) {}
+    throw limitError(Lang.TOO_BIG.format(formatBytes(size), Math.round(AUDIO_HARD_CAP / 1024 / 1024)));
+  }
   return { path: dl.audioPath, title: info.title, info };
 }
 

@@ -31,6 +31,8 @@ const { accountKey, hostOnly } = require("./utils");
 
 const watchUrl = (id) => `https://www.youtube.com/watch?v=${id}`;
 
+const playLocks = new Set();
+
 const inChatQueue = (message, name, job) =>
   queue(accountKey(message.jid), job, { name, jid: message.jid });
 
@@ -301,6 +303,21 @@ Module(
         Lang.NEED_SONG.format(helpPrefix(), "play")
       );
     }
+    // one download per chat: two at once is how a small host runs out of memory
+    const lockKey = accountKey(message.jid);
+    if (playLocks.has(lockKey)) {
+      return await message.sendReply(Lang.PLAY_BUSY || "_عندك تحميل خدام دابا. تسنى شوية._");
+    }
+    playLocks.add(lockKey);
+    try {
+      return await runPlay(message, input);
+    } finally {
+      playLocks.delete(lockKey);
+    }
+  }
+);
+
+async function runPlay(message, input) {
 
     const url = youtubeUrlFrom(input);
     if (url) return await sendYoutubeAudio(message, url);
@@ -318,15 +335,15 @@ Module(
       await message.edit(Lang.DOWNLOADING.format(video.title), message.jid, searchMsg.key);
       await sendYoutubeAudio(message, video.url, { status: searchMsg });
     } catch (error) {
-      console.error("Play error:", error);
+      console.error("Play error:", error.message || error);
       if (searchMsg) {
-        await message.edit(Lang.DL_FAILED, message.jid, searchMsg.key);
+        await message.edit(failureText(error), message.jid, searchMsg.key).catch(() => {});
       } else {
-        await message.sendReply(Lang.DL_FAILED_RETRY);
+        await message.sendReply(failureText(error)).catch(() => {});
       }
+      return false;
     }
-  }
-);
+}
 
 const clockOf = (secs) => {
   if (!secs) return undefined;
