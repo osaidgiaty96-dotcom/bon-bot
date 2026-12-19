@@ -23,7 +23,7 @@ const {
 const toMB = (bytes) => Math.round(bytes / 1024 / 1024);
 
 // which build is actually running: the deploy path is checked against this
-const BUILD = "2026-12-19 19:05 pin-selftest";
+const BUILD = "2026-12-19 19:12 pin-send-timeout";
 
 function buildStatus(manager) {
   const mem = process.memoryUsage();
@@ -50,7 +50,7 @@ function buildStatus(manager) {
 // and report how long each stage took. It sends no WhatsApp message; it exists so
 // the timing can be measured instead of guessed. Removed once verified.
 let pinSelftestBusy = false;
-async function runPinSelftest(query) {
+async function runPinSelftest(query, manager, sendToSelf = false) {
   if (!query) return { error: "q is required" };
   if (pinSelftestBusy) return { error: "busy" };
   pinSelftestBusy = true;
@@ -89,6 +89,45 @@ async function runPinSelftest(query) {
     result.collectMs = Date.now() - tCollect;
     result.picked = picked.length;
     result.reply = picked.length ? `album of ${picked.length}` : String(Lang.PIN10_NONE || "none");
+    if (sendToSelf && picked.length) {
+      // the real send path, to the bot's own chat: upload + relay, timed
+      const bot = [...(manager?.bots?.values() || [])].find((b) => b.isConnected && b.sock?.user);
+      if (!bot) {
+        result.send = "no connected session";
+      } else {
+        const self = String(bot.sock.user.id || "").split(":")[0] + "@s.whatsapp.net";
+        const tSend = Date.now();
+        try {
+          await withTimeout(
+            bot.sock.sendMessage(self, { image: picked[0].buffer, caption: `[selftest] .pin ${query}` }),
+            30000,
+            "[pin] single",
+          );
+          result.singleSent = true;
+        } catch (error) {
+          result.singleError = error.message;
+        }
+        result.singleMs = Date.now() - tSend;
+        if (picked.length > 1) {
+          const tAlbum = Date.now();
+          try {
+            await withTimeout(
+              bot.sock.albumMessage(
+                self,
+                picked.slice(0, 3).map((p) => ({ image: p.buffer })),
+                undefined,
+              ),
+              30000,
+              "[pin] album",
+            );
+            result.albumSent = true;
+          } catch (error) {
+            result.albumError = error.message;
+          }
+          result.albumMs = Date.now() - tAlbum;
+        }
+      }
+    }
     result.totalMs = Date.now() - started;
     return result;
   } catch (error) {
@@ -105,8 +144,9 @@ function createServer(manager) {
       res.writeHead(200, { "Content-Type": "text/plain" });
       res.end("OK");
     } else if (path === "/selftest/pin") {
-      const q = new URL(req.url, "http://localhost").searchParams.get("q") || "";
-      runPinSelftest(q)
+      const params = new URL(req.url, "http://localhost").searchParams;
+      const q = params.get("q") || "";
+      runPinSelftest(q, manager, params.get("send") === "1")
         .then((out) => {
           res.writeHead(200, { "Content-Type": "application/json" });
           res.end(JSON.stringify(out));

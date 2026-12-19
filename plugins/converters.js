@@ -125,10 +125,10 @@ Module(
     }
 
     try {
-      await message.client.albumMessage(
-        message.jid,
-        imagesToSend,
-        message.data
+      await withTimeout(
+        message.client.albumMessage(message.jid, imagesToSend, message.data),
+        30000,
+        "[img] album",
       );
     } catch (e) {
       console.log("Album send failed:", e.message);

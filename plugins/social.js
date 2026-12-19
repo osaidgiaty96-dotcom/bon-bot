@@ -429,39 +429,54 @@ Module(
     // "اختار" button under it, and a tap sends that picture alone in full quality.
     // If the carousel is refused or cannot be built, the album goes instead, and
     // if the album fails too the pictures go one by one: he never gets nothing.
+    // Every send step gets its own ceiling. A relay that never resolves is what
+    // left him with the searching line and nothing after it: the carousel upload
+    // was awaited with no timer, so the album fallback below it never ran.
     let sentCarousel = false;
+    let delivered = false;
     if (config.PIN_CAROUSEL !== false) {
       try {
-        await message.sendCarousel({
-          body: Lang.PIN10_CAROUSEL.format(picked.length, query),
-          footer: config.SUPPORT_GROUP || "",
-          cards: picked.map((p, index) => ({
-            image: p.buffer,
-            body: `${index + 1} / ${picked.length}`,
-            buttonText: Lang.PIN10_CARD_BUTTON,
-            id: `${helpPrefix()}pinpick ${index + 1}`,
-          })),
-        });
+        await withTimeout(
+          message.sendCarousel({
+            body: Lang.PIN10_CAROUSEL.format(picked.length, query),
+            footer: config.SUPPORT_GROUP || "",
+            cards: picked.map((p, index) => ({
+              image: p.buffer,
+              body: `${index + 1} / ${picked.length}`,
+              buttonText: Lang.PIN10_CARD_BUTTON,
+              id: `${helpPrefix()}pinpick ${index + 1}`,
+            })),
+          }),
+          30000,
+          "[pin] carousel",
+        );
         sentCarousel = true;
+        delivered = true;
       } catch (error) {
-        console.error("[pin] carousel refused, sending the album:", error.message);
+        console.error("[pin] carousel refused or too slow, sending the album:", error.message);
       }
     }
     if (!sentCarousel) {
       try {
-        await message.client.albumMessage(
-          message.jid,
-          picked.map((p, index) => ({
-            image: p.buffer,
-            ...(index === 0 ? { caption: Lang.PIN10_ALBUM.format(picked.length, query) } : {}),
-          })),
-          message.data
+        await withTimeout(
+          message.client.albumMessage(
+            message.jid,
+            picked.map((p, index) => ({
+              image: p.buffer,
+              ...(index === 0 ? { caption: Lang.PIN10_ALBUM.format(picked.length, query) } : {}),
+            })),
+            message.data,
+          ),
+          30000,
+          "[pin] album",
         );
+        delivered = true;
       } catch (error) {
         console.error("[pin] album failed, sending one by one:", error.message);
         for (const p of picked) {
           try {
-            await message.sendMessage({ image: p.buffer }, "image");
+            await withTimeout(message.sendMessage({ image: p.buffer }, "image"), 20000, "[pin] single image");
+            delivered = true;
           } catch (inner) {
             console.error("[pin] single image failed:", inner.message);
           }
@@ -469,7 +484,12 @@ Module(
       }
     }
     if (!sentCarousel) {
-      await message.sendReply(Lang.PIN10_PICK.format(picked.length));
+      // always a closing line, even when every send failed
+      await message
+        .sendReply(
+          delivered ? Lang.PIN10_PICK.format(picked.length) : Lang.PIN10_SEND_FAILED || Lang.PIN10_PICK.format(picked.length),
+        )
+        .catch((error) => console.error("[pin] closing line failed:", error.message));
     }
   }
 );
