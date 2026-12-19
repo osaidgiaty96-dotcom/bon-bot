@@ -24,7 +24,7 @@ const {
 const toMB = (bytes) => Math.round(bytes / 1024 / 1024);
 
 // which build is actually running: the deploy path is checked against this
-const BUILD = "2026-12-19 19:20 numbers+mention";
+const BUILD = "2026-12-19 19:08 numbers-live";
 
 function buildStatus(manager) {
   const mem = process.memoryUsage();
@@ -206,6 +206,17 @@ function createServer(manager) {
     if (path === "/health") {
       res.writeHead(200, { "Content-Type": "text/plain" });
       res.end("OK");
+    } else if (path === "/selftest/number") {
+      // what .<n> would resolve to, straight from the frozen map
+      const params = new URL(req.url, "http://localhost").searchParams;
+      const n = params.get("n") || "12";
+      const sample = params.get("sample") === "1";
+      const out = { n, name: commandNumbers.nameForNumber(n) };
+      if (sample) {
+        out.first = [1, 2, 3, 10, 12, 50, 100].map((i) => [i, commandNumbers.nameForNumber(i)]);
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(out));
     } else if (path === "/selftest/log") {
       // the last lines of bot.log, so a failing send can be read from the host
       try {
