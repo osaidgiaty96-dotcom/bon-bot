@@ -192,6 +192,12 @@ async function renderDash() {
       <div class="hint">أقصى حجم __MAXMB__ ميغابايت. تُستعمل في .menu.</div>
     </div>
     <div class="card">
+      <h2>الربط</h2>
+      <div id="pair">…</div>
+      <button class="ghost" id="pairbtn">تحديث رمز الربط</button>
+      <div class="hint">إذا انقطع الربط وأعاد السيرفر تشغيل البوت، سيظهر هنا رمز الاقتران أو رمز QR مباشرة: تربط من هاتفك بدون لوحة الاستضافة.</div>
+    </div>
+    <div class="card">
       <h2>السجل</h2>
       <pre id="log">…</pre>
       <button class="ghost" id="refresh">تحديث</button>
@@ -222,6 +228,27 @@ async function renderDash() {
   const loadLogs = async () => {
     try { const data = await api("/logs?lines=200"); el("log").textContent = data.text || "(فارغ)"; } catch {}
   };
+  const loadPair = async () => {
+    try {
+      const p = await api("/pair");
+      const box = el("pair");
+      if (s.connected) {
+        box.innerHTML = '<div class="row"><span class="k">الحالة</span><span class="ok">البوت مرتبط ✅ — لا حاجة لرمز</span></div>';
+        return;
+      }
+      if (!p.code && !p.qr) {
+        box.innerHTML = '<div class="row"><span class="k">الحالة</span><span class="bad">غير مرتبط</span></div><div class="hint">لا يوجد رمز بعد. أعد تشغيل البوت من لوحة الاستضافة مرة واحدة، وسيظهر الرمز هنا خلال ثوانٍ.</div>';
+        return;
+      }
+      let html = '<div class="row"><span class="k">الرقم</span><span>' + esc(p.number || "—") + "</span></div>";
+      if (p.code) html += '<div class="row"><span class="k">رمز الاقتران</span><span style="font:700 20px monospace; letter-spacing:2px">' + esc(p.code) + "</span></div>";
+      if (p.qr) html += '<div style="margin-top:10px;text-align:center"><img alt="QR" style="width:220px;height:220px;background:#fff;border-radius:12px" src="/admin/qr?text=' + encodeURIComponent(p.qr) + '"></div>';
+      html += '<div class="hint">واتساب ← الإعدادات ← الأجهزة المرتبطة ← ربط جهاز ← الربط برقم الهاتف.</div>';
+      box.innerHTML = html;
+    } catch {}
+  };
+  el("pairbtn").onclick = loadPair;
+  loadPair();
   el("refresh").onclick = loadLogs;
   el("out").onclick = async () => { await fetch("/admin/logout", { method:"POST", credentials:"same-origin" }); renderLogin(); };
   loadLogs();
@@ -255,6 +282,23 @@ async function readBody(req, limitBytes) {
     }
   }
   return { raw, body: raw };
+}
+
+// The bot prints its pairing code and QR payload to the console while a link is
+// being set up. Reading them back is how the page can hand them to him without
+// the panel.
+function pairingFromLog() {
+  const { text } = getLogs("out", 400);
+  const clean = String(text || "");
+  const codes = [...clean.matchAll(/Pairing code for \+?(\d+):\s*\n+\s*([A-Z0-9][A-Z0-9-]{5,12})/g)];
+  const last = codes[codes.length - 1];
+  const qr = [...clean.matchAll(/(2@[A-Za-z0-9+/=,_-]{40,})/g)];
+  const lastQr = qr[qr.length - 1];
+  return {
+    number: last ? `+${last[1]}` : "",
+    code: last ? last[2] : "",
+    qr: lastQr ? lastQr[1] : "",
+  };
 }
 
 async function serve(req, res) {
@@ -341,6 +385,22 @@ async function serve(req, res) {
     } catch (error) {
       console.error("[admin] image failed:", error.message);
       return json(res, 500, { ok: false, error: "فشل حفظ الصورة" });
+    }
+  }
+
+  if (path === "/admin/pair" && req.method === "GET") {
+    return json(res, 200, pairingFromLog());
+  }
+
+  if (path === "/admin/qr" && req.method === "GET") {
+    const text = String(query.text || "").slice(0, 2000);
+    if (!text) return send(res, 400, "no text", "text/plain; charset=utf-8");
+    try {
+      const png = await require("../core/session/hatchery").qrPng(text);
+      return send(res, 200, png, "image/png");
+    } catch (error) {
+      console.error("[admin] qr failed:", error.message);
+      return send(res, 500, "qr failed", "text/plain; charset=utf-8");
     }
   }
 
