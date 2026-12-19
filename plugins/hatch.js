@@ -193,7 +193,12 @@ Module(
     if (word === "qr") action = { kind: "begin", method: { type: "qr" } };
     else if ((word === "pair" || word === "code") && !number) action = { kind: "ask-number" };
     else if (number) {
-      if (!isPhoneNumber(number)) return await m.sendReply(Lang.BAD_NUMBER);
+      if (!number) {
+      return await m.sendReply(
+        Lang.PAIR_NEED_NUMBER || "_ما قدرتش نقرا رقمك من الرسالة. كتب: .ربط 2126xxxxxxxx_",
+      );
+    }
+    if (!isPhoneNumber(number)) return await m.sendReply(Lang.BAD_NUMBER);
       action = { kind: "begin", method: { type: "pairing", number } };
     } else if (arg) return await m.sendReply(p(Lang.USAGE_HINT));
     else action = { kind: "menu" };
@@ -210,6 +215,21 @@ Module(
 // .ربط / .pair <number>: anyone can ask for a pairing code for their own number.
 // Guarded: one request per sender per few minutes, one link at a time, a cap on
 // how many linked bots this host carries, and a log line for every request.
+// The number to pair when he types .ربط alone: his own, read from the message.
+// WhatsApp now sends some chats under a lid, so the phone jid is taken from
+// whichever field still carries it, never guessed from a lid's digits.
+function senderNumber(m) {
+  const key = m?.data?.key || {};
+  const candidates = [m?.sender, key.remoteJidAlt, key.participantAlt, m?.jid];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && /@s\.whatsapp\.net$/i.test(candidate)) {
+      const digits = cleanNumber(candidate.split("@")[0].replace(/[^0-9]/g, ""));
+      if (digits.length >= 7 && digits.length <= 15) return digits;
+    }
+  }
+  return "";
+}
+
 const PAIR_COOLDOWN_MS = 5 * 60 * 1000;
 const MAX_LINKED_BOTS = 10;
 const pairRequests = new Map();
@@ -222,8 +242,12 @@ Module(
     usage: Lang.PAIR_USAGE,
   },
   async (m, match) => {
-    const number = cleanNumber(String(match[1] || "").replace(/[^0-9]/g, ""));
-    console.log(`[pair] request from ${m.sender || m.jid} for ${number || "(no number)"}`);
+    // .ربط alone pairs the sender's own number, straight away, no question asked
+    const typed = String(match[1] || "").replace(/[^0-9]/g, "");
+    const number = typed ? cleanNumber(typed) : senderNumber(m);
+    console.log(
+      `[pair] request from ${m.sender || m.jid} for ${number || "(no number)"}${typed ? "" : " (own number)"}`,
+    );
     // open to members: he accepted the cost, so the guards below are the only
     // limits. PAIR_OPEN=false is the kill switch if it ever needs closing again.
     if (process.env.PAIR_OPEN === "false") {
