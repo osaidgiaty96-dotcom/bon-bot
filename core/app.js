@@ -148,6 +148,7 @@ async function boot() {
   }
 
   initializeKickBot();
+  require("./watchdog").start(manager);
   return { manager, server };
 }
 
