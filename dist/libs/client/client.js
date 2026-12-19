@@ -392,7 +392,17 @@ export class Client extends EventEmitter {
         let { state, saveCreds, clearState } = (this.socketConfig?.session === "single" &&
             (await useSingleAuthState(Database))) ||
             (await useMultiAuthState(Database));
-        if (state.creds.me?.id && !state.creds.registered) {
+        const PAIR_FLAG = "./.pairing.json";
+        let pairPending = false;
+        try {
+            const pj = JSON.parse(fs.readFileSync(PAIR_FLAG, "utf-8"));
+            if (pj && pj.at && Date.now() - pj.at < 180000) {
+                pairPending = true;
+                this.logger.status("pairing", `Pending pairing code from ${Math.round((Date.now() - pj.at) / 1000)}s ago — reusing it.`);
+            }
+        }
+        catch (e) { }
+        if (!pairPending && state.creds.me?.id && !state.creds.registered) {
             this.logger.connect("Clearing incomplete session from previous pairing attempt...");
             await clearState();
             ({ state, saveCreds, clearState } =
@@ -404,9 +414,13 @@ export class Client extends EventEmitter {
         let pairMode = false;
         let pairingPhoneNumber = "";
         if (!isRegistered) {
-            if (process.env.PAIRING_NUMBER) {
+            if (pairPending) {
+                this.logger.status("pairing", "Waiting for the pending code to be entered on the phone — not requesting a new one.");
+            }
+            else if (process.env.PAIRING_NUMBER) {
                 pairMode = true;
                 pairingPhoneNumber = process.env.PAIRING_NUMBER.replace(/[^0-9]/g, "");
+                try { fs.writeFileSync(PAIR_FLAG, JSON.stringify({ phone: pairingPhoneNumber, at: Date.now() })); } catch (e) { }
             }
             else {
                 const readline = await import("readline");
@@ -498,8 +512,8 @@ export class Client extends EventEmitter {
                 this.logger.warn(`WhatsApp connection closed (${reason}): ${lastDisconnect?.error?.message || "Unknown error"}`);
                 switch (reason) {
                     case DisconnectReason.restartRequired:
-                        this.logger.status(`${reason}`, "Restart required — holding this pairing code for 180s before a restart.");
-                        setTimeout(() => process.exit(0), 180000);
+                        this.logger.status(`${reason}`, "Restart required — restarting for a clean socket; the pending code is kept.");
+                        setTimeout(() => process.exit(0), 300);
                         break;
                     case DisconnectReason.connectionReplaced:
                         this.logger.status(`${reason}`, "Connection Replaced! Another session is using this number. Auto-reconnect stopped to avoid a session conflict.");
@@ -550,6 +564,7 @@ export class Client extends EventEmitter {
             }
             else if (connection === "open") {
                 tryConnect = 0;
+                try { fs.unlinkSync(PAIR_FLAG); } catch (e) { }
                 if (this.reconnectTimer) {
                     clearTimeout(this.reconnectTimer);
                     this.reconnectTimer = null;
