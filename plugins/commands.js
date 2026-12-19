@@ -23,34 +23,44 @@ const Lang = getString("commands");
 // Everything here is real: the uptime and the speed come from this process and
 // from the message being answered, not from a fixed string.
 const pad2 = (n) => String(n).padStart(2, "0");
+// Arabic counts change the word: 1 يوم, 2 يومان, 3-10 أيام, 11+ يوم
+function arCount(n, one, two, few, many) {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  if (n >= 3 && n <= 10) return `${n} ${few}`;
+  return `${n} ${many}`;
+}
 function menuUptime(seconds) {
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
-  const sec = Math.floor(seconds % 60);
-  if (d > 0) return `${d}ي ${h}س`;
-  if (h > 0) return `${h}س ${m}د`;
-  return `${m}د ${sec}ث`;
+  const parts = [];
+  if (d) parts.push(arCount(d, "يوم", "يومان", "أيام", "يوم"));
+  if (h) parts.push(arCount(h, "ساعة", "ساعتان", "ساعات", "ساعة"));
+  if (!d && (m || !h)) parts.push(arCount(m, "دقيقة", "دقيقتان", "دقائق", "دقيقة"));
+  return parts.join(" و");
 }
-function menuCard({ botName, owner, version, commandCount, sectionCount, speedMs }) {
+// No box drawing and no vertical bars: Arabic is right to left, so frame
+// characters land on the wrong side and read as stray lines. One line per item,
+// an emoji at the start, the label in Arabic, the value after it.
+function menuCard({ botName, owner, version, commandCount, sectionCount, speedText }) {
   const now = new Date();
   const date = `${pad2(now.getDate())}/${pad2(now.getMonth() + 1)}/${now.getFullYear()}`;
   const time = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-  const rows = [
-    [`👤 ${Lang.MENU_L_DEV || "المطور"}`, owner],
-    [`📅 ${Lang.MENU_L_DATE || "التاريخ"}`, date],
-    [`🕒 ${Lang.MENU_L_TIME || "الوقت"}`, time],
-    [`⏱️ ${Lang.MENU_L_UP || "التشغيل"}`, menuUptime(process.uptime())],
-    [`⚡ ${Lang.MENU_L_SPEED || "السرعة"}`, speedMs],
-    [`📦 ${Lang.MENU_L_CMDS || "الأوامر"}`, String(commandCount)],
-    [`🗂️ ${Lang.MENU_L_SECTIONS || "الأقسام"}`, String(sectionCount)],
-    [`🏷️ ${Lang.MENU_L_VERSION || "الإصدار"}`, `v${version}`],
-  ];
-  // a fixed frame: WhatsApp does not line up mixed emoji and Arabic text, so a
-  // computed width would look ragged on the phone
-  const top = `╭━━〔 *${botName}* 〕━━╮`;
-  const body = rows.map(([k, v]) => `┃ ${k} › ${v}`).join("\n");
-  return `${top}\n${body}\n╰━━━━━━━━━━━━━━╯`;
+  return [
+    `*${botName}*`,
+    "",
+    `👤 ${Lang.MENU_L_DEV || "المطور"} : ${owner}`,
+    `📅 ${Lang.MENU_L_DATE || "التاريخ"} : ${date}`,
+    `🕒 ${Lang.MENU_L_TIME || "الوقت"} : ${time}`,
+    `⏱️ ${Lang.MENU_L_UP || "التشغيل"} : ${menuUptime(process.uptime())}`,
+    `⚡ ${Lang.MENU_L_SPEED || "السرعة"} : ${speedText}`,
+    `📦 ${Lang.MENU_L_CMDS || "الأوامر"} : ${commandCount}`,
+    `🗂️ ${Lang.MENU_L_SECTIONS || "الأقسام"} : ${sectionCount}`,
+    `🏷️ ${Lang.MENU_L_VERSION || "الإصدار"} : v${version}`,
+    "",
+    Lang.MENU_CARD_HINT || "👇 اختار من الأزرار",
+  ].join("\n");
 }
 
 // a single channel button under the menu, as a real tap target
@@ -67,6 +77,23 @@ async function sendChannelButton(message) {
     console.error("[menu] channel button failed:", error.message);
   }
 }
+// one emoji per section, so the list rows are quick to scan
+const SECTION_EMOJI = {
+  download: "📥",
+  ai: "🤖",
+  converters: "🔄",
+  edit: "🎨",
+  group: "👥",
+  misc: "🧩",
+  owner: "👑",
+  search: "🔍",
+  settings: "⚙️",
+  system: "🛠️",
+  utility: "🧰",
+  whatsapp: "💬",
+  game: "🎮",
+};
+
 const category = (use) => Lang[`CAT_${use.toUpperCase()}`] || use;
 
 
@@ -314,13 +341,18 @@ Module(
       if (!name) continue;
       descByName[name] = String(command.desc || "").replace(/\s+/g, " ").replace(/\.$/, "").trim();
     }
+    // right-to-left safe: no box characters, one line per command. The invisible
+    // RLM at the start of each line makes WhatsApp align the line to the right
+    // even though the command itself is Latin.
+    const RLM = "\u200F";
     const sectionBlock = (n) => {
       const rows = cmd_obj[n].map((x) => {
         const name = x.trim();
         const desc = descByName[name];
-        return `┃${star}│ ${handlerPrefix}${name}${desc ? ` — _${desc}_` : ""}`;
+        return `${RLM}✦ ${handlerPrefix}${name}${desc ? ` — _${desc}_` : ""}`;
       });
-      return `╭════〘 *_${category(n)}_* 〙════⊷❍\n${rows.join("\n")}\n╰══════════════════⊷❍`;
+      const count = rows.length;
+      return `${RLM}📂 *${category(n)}* (${arCount(count, "أمر واحد", "أمران", "أوامر", "أمر")})\n\n${rows.join("\n")}`;
     };
     // the sections, numbered, so a number always identifies one: he taps a
     // button when the buttons render, and types the number when they do not
@@ -340,7 +372,7 @@ Module(
         {
           title: Lang.MENU_SECTIONS_TITLE || "الأقسام",
           rows: numbered.map((sec) => ({
-            title: `${sec.index}. ${sec.title}`,
+            title: `${SECTION_EMOJI[sec.name] || "✦"} ${sec.index}. ${sec.title}`,
             description: `${sec.count} ${Lang.MENU_COMMANDS_WORD || "أمر"}`,
             id: `${handlerPrefix}menu ${sec.index}`,
           })),
@@ -423,7 +455,7 @@ Module(
     const media = picture && (Buffer.isBuffer(picture) ? picture : picture?.url ? { url: picture.url } : picture);
     // the reply time is real: it is measured from the incoming message
     const stampMs = Number(message.data?.messageTimestamp || 0) * 1000;
-    const speedMs = stampMs ? `${((Date.now() - stampMs) / 1000).toFixed(2)}s` : "—";
+    const speedText = stampMs ? `${((Date.now() - stampMs) / 1000).toFixed(2)} ثانية` : "—";
     const commandCount = commands.filter((c) => c.pattern && !c.excludeFromCommands).length;
     const card = menuCard({
       botName,
@@ -431,16 +463,16 @@ Module(
       version: botVersion,
       commandCount,
       sectionCount: types.length,
-      speedMs,
+      speedText,
     });
     // three buttons, like the tidy menus he likes: the sections, the help, the developer
+    // three buttons: the sections, the developer card, and the channel as a real
+    // tap target (WhatsApp allows three, and the channel link is what he uses)
     const sectionReplies = [
       [`📋 ${Lang.MENU_BTN_SECTIONS || "الأقسام"}`, `${handlerPrefix}menu sections`],
-      [`❓ ${Lang.MENU_BTN_HELP || "المساعدة"}`, `${handlerPrefix}list`],
       [`👤 ${Lang.MENU_BTN_DEV || "المطور"}`, `${handlerPrefix}dev`],
     ];
-    const hintLine =
-      Lang.MENU_CARD_HINT || "دوس على «الأقسام» باش تشوف الأوامر 👇";
+    const hintLine = Lang.MENU_CARD_HINT || "👇 اختار من الأزرار";
 
     if (!picked) {
       // exactly one message: his picture, a short header, and the buttons under it.
@@ -454,9 +486,9 @@ Module(
             message.jid,
             {
               title: card,
-              footer: config.SUPPORT_GROUP || "",
+              footer: "",
               image: media,
-              buttons: require("./utils/quick").buildButtons(sectionReplies, { channel: false }),
+              buttons: require("./utils/quick").buildButtons(sectionReplies),
             },
             { quoted: message.data }
           );
@@ -505,14 +537,14 @@ Module(
   async (message) => {
     const info = config.BOT_INFO.split(";");
     const stampMs = Number(message.data?.messageTimestamp || 0) * 1000;
-    const speedMs = stampMs ? `${((Date.now() - stampMs) / 1000).toFixed(2)}s` : "—";
+    const speedText = stampMs ? `${((Date.now() - stampMs) / 1000).toFixed(2)} ثانية` : "—";
     const card = menuCard({
       botName: info[0] || Lang.MY_BOT,
       owner: info[1] || Lang.NA,
       version: VERSION,
       commandCount: commands.filter((c) => c.pattern && !c.excludeFromCommands).length,
       sectionCount: [...new Set(commands.filter((c) => c.pattern).map((c) => c.use || "general"))].length,
-      speedMs,
+      speedText,
     });
     await message.sendReply(card);
   }
