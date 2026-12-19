@@ -515,20 +515,64 @@ Module(
       // picture on a list message, so the picture is its own message and the list
       // follows it: same button, same mechanism as «≡ فتح الإعدادات».
       const fallback = `${card}\n\n${numberedText}\n\n${hintLine}`;
-      if (media) {
-        try {
-          await message.client.sendMessage(message.jid, { image: media, caption: card });
-        } catch (error) {
-          console.error("[menu] picture failed, sending the card as text:", error.message);
-          await message.client.sendMessage(message.jid, { text: fallback });
-        }
-      } else {
-        await message.client.sendMessage(message.jid, { text: fallback });
+      // two buttons on the card, each of the kind that does the job:
+      // «≡ فتح الأقسام» opens the section picker as a native sheet, and
+      // «قناة البوت» is a real link button that opens the channel directly.
+      const channelUrl = config.SUPPORT_GROUP || "";
+      const sectionRows = numbered
+        .slice(0, 10)
+        .map((sec) => ({
+          id: `${handlerPrefix}menu ${sec.index}`,
+          title: `${SECTION_EMOJI[sec.name] || "✦"} ${sec.index}. ${sec.title}`,
+          description: `${sec.count} ${Lang.MENU_COMMANDS_WORD || "أمر"}`,
+        }));
+      const buttons = [
+        {
+          name: "single_select",
+          buttonParamsJson: JSON.stringify({
+            title: Lang.MENU_SECTIONS_TITLE || "الأقسام",
+            sections: [{ title: Lang.MENU_SECTIONS_TITLE || "الأقسام", rows: sectionRows }],
+          }),
+        },
+      ];
+      if (channelUrl) {
+        buttons.push({
+          name: "cta_url",
+          buttonParamsJson: JSON.stringify({
+            display_text: Lang.MENU_CHANNEL || "قناة البوت",
+            url: channelUrl,
+            merchant_url: channelUrl,
+          }),
+        });
       }
+      let sentCard = false;
       try {
-        await sendSectionsList();
+        await require("../core/ui").sendInteractive(
+          message.client,
+          message.jid,
+          { title: card, footer: "", image: media, buttons },
+          { quoted: message.data }
+        );
+        sentCard = true;
       } catch (error) {
-        console.error("[menu] the sections list failed:", error.message);
+        console.error("[menu] the card with its two buttons was refused:", error.message);
+      }
+      if (!sentCard) {
+        // fallback that keeps every part reachable: the picture and card as one
+        // message, then the sections as the same list the settings screen uses
+        try {
+          await message.client.sendMessage(
+            message.jid,
+            media ? { image: media, caption: fallback } : { text: fallback }
+          );
+        } catch (error) {
+          console.error("[menu] text fallback failed:", error.message);
+        }
+        try {
+          await sendSectionsList();
+        } catch (error) {
+          console.error("[menu] the sections list failed:", error.message);
+        }
       }
       return;
     }
