@@ -179,7 +179,7 @@ Module(
 // Guarded: one request per sender per few minutes, one link at a time, a cap on
 // how many linked bots this host carries, and a log line for every request.
 const PAIR_COOLDOWN_MS = 5 * 60 * 1000;
-const MAX_LINKED_BOTS = 5;
+const MAX_LINKED_BOTS = 10;
 const pairRequests = new Map();
 
 Module(
@@ -192,9 +192,9 @@ Module(
   async (m, match) => {
     const number = cleanNumber(String(match[1] || "").replace(/[^0-9]/g, ""));
     console.log(`[pair] request from ${m.sender || m.jid} for ${number || "(no number)"}`);
-    // off until it is proven it cannot disturb the running session: pairing the
-    // number this bot is already using makes WhatsApp replace the current device
-    if (process.env.PAIR_OPEN !== "true") {
+    // open to members: he accepted the cost, so the guards below are the only
+    // limits. PAIR_OPEN=false is the kill switch if it ever needs closing again.
+    if (process.env.PAIR_OPEN === "false") {
       return await m.sendReply(
         Lang.PAIR_OFF ||
           "_الأمر هذا مسدود مؤقتاً حتى نتأكد أنه ما كيأثرش على اتصال البوت._",
@@ -226,11 +226,28 @@ Module(
     }
 
     pairRequests.set(m.sender || m.jid, Date.now());
+    // The pairing runs on its own socket with its own 5 minute timeout, so a
+    // failure there cannot touch the session that is answering. This wrapper is
+    // the last wall: whatever it throws, the reply goes out and the process
+    // keeps running; and it can never hang the handler for longer than a minute.
     try {
-      return await begin(m, { type: "pairing", number });
+      return await Promise.race([
+        begin(m, { type: "pairing", number }),
+        new Promise((resolve) =>
+          setTimeout(() => {
+            console.error("[pair] start did not return within 60s");
+            resolve(null);
+          }, 60000).unref?.(),
+        ),
+      ]);
     } catch (error) {
       console.error("[pair] failed:", error.message);
-      return await m.sendReply(Lang.PAIR_FAILED);
+      try {
+        return await m.sendReply(Lang.PAIR_FAILED);
+      } catch (replyError) {
+        console.error("[pair] could not even reply:", replyError.message);
+        return null;
+      }
     }
   }
 );
