@@ -79,7 +79,13 @@
       "MENU_PICK": "اختار من هنا 👇",
       "GAMES_PICK": "اختار لعبة:",
       "INFO_PICK": "أشياء أخرى:",
-      "ALIVE_PICK": "أشياء أخرى:"
+      "ALIVE_PICK": "أشياء أخرى:",
+      "MENU_SECTIONS_TITLE": "الأقسام",
+      "MENU_SECTIONS_BODY": "اختار قسم وتشوف الأوامر ديالو:",
+      "MENU_SECTIONS_BUTTON": "اختار قسم",
+      "MENU_SECTIONS_HINT": "إلا ما بانوش الأزرار، كتب `.menu` والرقم، بحال `.menu 1`",
+      "MENU_COMMANDS_WORD": "أمر",
+      "MENU_BACK": "ترجع للأقسام:"
     },
     "start_message": {
       "UPDATED": "*_تمّ تحديث 𝑩𝑶𝑵 𝑩𝑶𝑻 إلى v{}!_*",

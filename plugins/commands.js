@@ -288,10 +288,51 @@ Module(
       });
       return `╭════〘 *_${category(n)}_* 〙════⊷❍\n${rows.join("\n")}\n╰══════════════════⊷❍`;
     };
-    // a section can be asked for on its own: .menu <section>
+    // the sections, numbered, so a number always identifies one: he taps a
+    // button when the buttons render, and types the number when they do not
+    const numbered = types.map((n, i) => ({
+      index: i + 1,
+      name: n,
+      title: category(n),
+      count: (cmd_obj[n] || []).length,
+    }));
+    const numberedText = numbered
+      .map((sec) => `${sec.index}. ${sec.title} (${sec.count})`)
+      .join("\n");
+    // .menu sections -> the numbered list; .menu 3 or .menu download -> that section
     const asked = String(match || "").trim().toLowerCase();
+    if (asked === "sections" || asked === "section" || asked === "الأقسام") {
+      const sections = [
+        {
+          title: Lang.MENU_SECTIONS_TITLE || "الأقسام",
+          rows: numbered.map((sec) => ({
+            title: `${sec.index}. ${sec.title}`,
+            description: `${sec.count} ${Lang.MENU_COMMANDS_WORD || "أمر"}`,
+            id: `${handlerPrefix}menu ${sec.index}`,
+          })),
+        },
+      ];
+      const body = `${Lang.MENU_SECTIONS_BODY || "اختار قسم وتشوف الأوامر ديالو:"}\n\n${numberedText}`;
+      try {
+        return await message.sendList({
+          header: Lang.MENU_SECTIONS_TITLE || "الأقسام",
+          body,
+          text: `${body}\n\n${Lang.MENU_SECTIONS_HINT || `اكتب ${handlerPrefix}menu والرقم، بحال ${handlerPrefix}menu 1`}`,
+          button: Lang.MENU_SECTIONS_BUTTON || "اختار قسم",
+          footer: config.SUPPORT_GROUP || "",
+          sections,
+        });
+      } catch (error) {
+        console.error("[menu] section list failed, sending text:", error.message);
+        return await message.client.sendMessage(message.jid, {
+          text: `${body}\n\n${Lang.MENU_SECTIONS_HINT || `اكتب ${handlerPrefix}menu والرقم، بحال ${handlerPrefix}menu 1`}`,
+        });
+      }
+    }
     const picked = asked
-      ? types.find((n) => String(n).toLowerCase() === asked || category(n).toLowerCase().includes(asked))
+      ? /^\d+$/.test(asked)
+        ? numbered[Number(asked) - 1]?.name || null
+        : types.find((n) => String(n).toLowerCase() === asked || category(n).toLowerCase().includes(asked)) || null
       : null;
     const allSections = types.map(sectionBlock).join("\n\n");
     // the whole menu, every time: WhatsApp collapses a long message behind "read more"
@@ -350,7 +391,7 @@ Module(
     const shortHeader = `${Lang.MENU_CAPTION || "القائمة"}\n_${botName} · v${botVersion}_`;
     // the buttons point at real sections: .menu <section> prints that section alone
     const sectionReplies = [
-      ["📥 التحميل", `${handlerPrefix}menu download`],
+      ["📋 الأقسام", `${handlerPrefix}menu sections`],
       ["🎮 الألعاب", `${handlerPrefix}games`],
     ];
 
@@ -385,6 +426,12 @@ Module(
       } catch (error) {
         console.error("Error sending menu text:", error.message);
       }
+    }
+    if (picked) {
+      // one section: the way back to the numbered list, as a button or as a line of text
+      await sendQuickReplies(message, Lang.MENU_BACK || "ترجع للأقسام:", [
+        ["📋 الأقسام", `${handlerPrefix}menu sections`],
+      ]);
     }
   }
 );
