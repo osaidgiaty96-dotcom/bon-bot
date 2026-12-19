@@ -41,6 +41,34 @@ function describeBot(bot, index) {
   return Lang.LIST_ITEM.format(index + 1, number, status, source);
 }
 
+// the code message, with a real copy button under it. Every attempt is its own
+// try/catch: a button type this client does not accept must never cost the code.
+async function sendCodeWithCopy(parent, jid, code, displayText) {
+  if (!parent?.sock || !parent.isConnected) return false;
+  const ui = require("../core/ui");
+  const attempts = [
+    { name: "copy_code", buttonParamsJson: JSON.stringify({ copy_code: code }) },
+    { name: "cta_copy", buttonParamsJson: JSON.stringify({ display_text: displayText, copy_code: code }) },
+  ];
+  for (const button of attempts) {
+    try {
+      await parent.inSession(() =>
+        ui.sendInteractive(
+          parent.sock,
+          jid,
+          { title: `${code}\n\n${displayText}`, footer: "", buttons: [button] },
+          { quoted: null },
+        ),
+      );
+      console.log(`[pair] code sent with the ${button.name} button`);
+      return true;
+    } catch (error) {
+      console.error(`[pair] ${button.name} refused:`, error.message);
+    }
+  }
+  return false;
+}
+
 // replies go through whichever socket the requesting bot has now, it may reconnect mid-link
 function replier(parent, jid) {
   return async (content) => {
@@ -76,8 +104,12 @@ async function begin(m, method) {
       lastQr = sent?.key || null;
     } else if (event === "code") {
       await send({ text: `${Lang.CODE_INTRO.format(data.number)}\n\n${p(Lang.CANCEL_HINT)}` });
-      // alone in its own message so it copies cleanly
-      await send({ text: data.code });
+      // One tap to copy: WhatsApp's own copy button carries the code. The library
+      // has two spellings for it, so both are tried, and if the client refuses
+      // both the code still goes out alone on its own line as a clean copy target.
+      const intro = Lang.CODE_COPY_BTN || "نسخ الكود";
+      const copied = await sendCodeWithCopy(parent, m.jid, data.code, intro);
+      if (!copied) await send({ text: data.code });
     } else if (event === "linked") {
       await dropLastQr();
       await send({ text: p(Lang.LINKED.format(data.number)) + (data.saved ? "" : `\n\n${Lang.NOT_SAVED}`) });
