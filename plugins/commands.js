@@ -327,15 +327,19 @@ Module(
     const menu = Lang.MENU.replace(/\{(\w+)\}/g, (all, key) => (key in fill ? fill[key] : all));
     const menuFooter = Lang.MENU_FOOTER.replaceAll("{p}", handlerPrefix).replaceAll("{channel}", config.SUPPORT_GROUP || "");
     const menuText = `${menu}\n\n${menuFooter}`;
-    // 1. The full menu as text, first and on its own: nothing can cut it and
-    // nothing can take it down.
-    try {
-      await message.client.sendMessage(message.jid, { text: menuText });
-    } catch (error) {
-      console.error("Error sending menu text:", error.message);
+    // One message: his picture on top, the menu as its caption, one channel button.
+    // WhatsApp cuts captions at about 1024 characters, so whatever does not fit
+    // continues as a plain text message - it is never truncated.
+    const CAPTION_MAX = 1000;
+    let firstPart = menuText;
+    let rest = "";
+    if (menuText.length > CAPTION_MAX) {
+      const cut = menuText.lastIndexOf("\n", CAPTION_MAX);
+      const at = cut > 400 ? cut : CAPTION_MAX;
+      firstPart = menuText.slice(0, at);
+      rest = menuText.slice(at).trim();
     }
-    // 2. His picture, on its own, with a short caption. Independent of the text:
-    // if the picture cannot be built or sent, the menu is already delivered.
+    let sentWithPicture = false;
     try {
       const stored = mediaRef(imageSetting);
       const image =
@@ -345,16 +349,34 @@ Module(
             ? (await loadMedia(stored))?.data
             : { url: imageSetting };
       if (image) {
-        await message.client.sendMessage(message.jid, {
+        await message.sendButtons({
           image,
-          caption: Lang.MENU_CAPTION || botName,
+          title: firstPart,
+          footer: config.SUPPORT_GROUP || "",
+          buttons: [{ text: Lang.MENU_CHANNEL || "قناة البوت", url: config.SUPPORT_GROUP }],
         });
+        sentWithPicture = true;
       }
     } catch (error) {
-      console.error("[menu] picture skipped:", error.message);
+      console.error("[menu] picture message failed, sending text instead:", error.message);
     }
-    // 3. The channel and settings buttons.
-    await sendChannelButton(message);
+    if (!sentWithPicture) {
+      // the picture could not go: the menu still must, as text, with the button
+      try {
+        await message.client.sendMessage(message.jid, { text: menuText });
+      } catch (error) {
+        console.error("Error sending menu text:", error.message);
+      }
+      await sendChannelButton(message);
+      return;
+    }
+    if (rest) {
+      try {
+        await message.client.sendMessage(message.jid, { text: rest });
+      } catch (error) {
+        console.error("[menu] rest of the menu failed:", error.message);
+      }
+    }
   }
 );
 Module(
