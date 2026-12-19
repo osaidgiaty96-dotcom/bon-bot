@@ -506,7 +506,9 @@ Module(
               title: card,
               footer: "",
               image: media,
-              buttons: require("./utils/quick").buildButtons(sectionReplies, { channel: false }),
+              // three buttons: the sections, the developer card, and the channel as a
+              // real tap target (the channel link never appears in the card text)
+              buttons: require("./utils/quick").buildButtons(sectionReplies),
             },
             { quoted: message.data }
           );
