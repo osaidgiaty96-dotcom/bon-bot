@@ -134,7 +134,7 @@ Module(
       console.log("Album send failed:", e.message);
       for (const img of imagesToSend) {
         try {
-          await message.sendMessage(img, "image", { quoted: message.data });
+          await message.sendMessage(img.image, "image", { quoted: message.data });
         } catch (sendErr) {
           console.log("Failed to send individual image:", sendErr.message);
         }

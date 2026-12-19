@@ -441,7 +441,7 @@ Module(
     const inGroup = String(message.jid || "").endsWith("@g.us");
     let sentCarousel = false;
     let delivered = false;
-    if (!inGroup && config.PIN_CAROUSEL !== false) {
+    if (config.PIN_CAROUSEL !== false) {
       try {
         await withTimeout(
           message.sendCarousel({
@@ -454,7 +454,7 @@ Module(
               id: `${helpPrefix()}pinpick ${index + 1}`,
             })),
           }),
-          30000,
+          inGroup ? 20000 : 30000,
           "[pin] carousel",
         );
         sentCarousel = true;
@@ -467,7 +467,7 @@ Module(
       console.log(`[pin] group send: ${picked.length} pictures one by one`);
       for (const p of picked) {
         try {
-          await withTimeout(message.sendMessage({ image: p.buffer }, "image"), 20000, "[pin] group image");
+          await withTimeout(message.sendMessage(p.buffer, "image"), 20000, "[pin] group image");
           delivered = true;
         } catch (inner) {
           console.error("[pin] group image failed:", inner?.stack || inner?.message || inner);
@@ -492,7 +492,7 @@ Module(
         console.error("[pin] album failed, sending one by one:", error.message);
         for (const p of picked) {
           try {
-            await withTimeout(message.sendMessage({ image: p.buffer }, "image"), 20000, "[pin] single image");
+            await withTimeout(message.sendMessage(p.buffer, "image"), 20000, "[pin] single image");
             delivered = true;
           } catch (inner) {
             console.error("[pin] single image failed:", inner.message);
@@ -531,7 +531,7 @@ Module(
     try {
       const buffer = await getBuffer(entry.urls[chosen - 1]);
       if (!isJpegOrPng(buffer)) throw new Error("not a jpeg/png");
-      await message.sendMessage({ image: buffer }, "image");
+      await message.sendMessage(buffer, "image");
     } catch (error) {
       console.error("[pin] chosen image failed:", error.message);
       await message.sendReply(Lang.PIN10_PICK_FAILED);
@@ -554,7 +554,7 @@ Module({ on: "text", followUp: true }, async (message) => {
   try {
     const buffer = await getBuffer(entry.urls[chosen - 1]);
     if (!isJpegOrPng(buffer)) throw new Error("not a jpeg/png");
-    await message.sendMessage({ image: buffer }, "image");
+    await message.sendMessage(buffer, "image");
   } catch (error) {
     console.error("[pin] chosen image failed:", error.message);
     await message.sendReply(Lang.PIN10_PICK_FAILED);
