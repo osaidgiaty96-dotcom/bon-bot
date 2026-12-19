@@ -396,7 +396,7 @@ export class Client extends EventEmitter {
         let pairPending = false;
         try {
             const pj = JSON.parse(fs.readFileSync(PAIR_FLAG, "utf-8"));
-            if (pj && pj.at && Date.now() - pj.at < 180000) {
+            if (pj && pj.at && Date.now() - pj.at < 600000) {
                 pairPending = true;
                 this.logger.status("pairing", `Pending pairing code from ${Math.round((Date.now() - pj.at) / 1000)}s ago — reusing it.`);
             }
@@ -492,6 +492,11 @@ export class Client extends EventEmitter {
                 catch (error) {
                     this.logger.warn(`Reconnect failed: ${error instanceof Error ? error.message : String(error)}`);
                     this.reconnectTimer = null;
+                    if (tryConnect >= 5) {
+                        this.logger.warn("Reconnect kept failing — restarting the process for a clean socket.");
+                        setTimeout(() => process.exit(0), 300);
+                        return;
+                    }
                     scheduleReconnect("retry", { backoff: false });
                 }
             }, delay);
@@ -517,8 +522,8 @@ export class Client extends EventEmitter {
                 this.logger.warn(`WhatsApp connection closed (${reason}): ${lastDisconnect?.error?.message || "Unknown error"}`);
                 switch (reason) {
                     case DisconnectReason.restartRequired:
-                        this.logger.status(`${reason}`, "Restart required — reconnecting in-process and keeping the pending code.");
-                        scheduleReconnect(`${reason}`, { backoff: false });
+                        this.logger.status(`${reason}`, "Restart required — restarting the process; the pending code is kept and NOT re-requested.");
+                        setTimeout(() => process.exit(0), 300);
                         break;
                     case DisconnectReason.connectionReplaced:
                         this.logger.status(`${reason}`, "Connection Replaced! Another session is using this number. Auto-reconnect stopped to avoid a session conflict.");
