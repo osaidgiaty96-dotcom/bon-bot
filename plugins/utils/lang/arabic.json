@@ -98,7 +98,8 @@
       "MENU_BTN_HELP": "المساعدة",
       "MENU_BTN_DEV": "المطور",
       "DEV_DESC": "معلومات المطور والإصدار.",
-      "MENU_CARD_HINT": "دوس على «الأقسام» باش تشوف الأوامر 👇"
+      "MENU_CARD_HINT": "دوس على «الأقسام» باش تشوف الأوامر 👇",
+      "MENU_SECTIONS_REST": "باقي الأقسام"
     },
     "start_message": {
       "UPDATED": "*_تمّ تحديث 𝑩𝑶𝑵 𝑩𝑶𝑻 إلى v{}!_*",
@@ -629,7 +630,9 @@
       "ADMINACCESS_SET": "_صلاحية الإدارة الآن *{}* في هذه المجموعة._",
       "ADMINACCESS_RESET": "_هذه المجموعة تتبع الإعداد العام مرة أخرى (*{}*)._",
       "ADMINACCESS_THIS_GROUP": "هذه المجموعة",
-      "ADMINACCESS_GLOBAL": "الإعداد العام"
+      "ADMINACCESS_GLOBAL": "الإعداد العام",
+      "SETTINGS_WORD": "إعداد",
+      "CATEGORY_BODY": "_اختار الإعداد اللي بغيتي تبدلو._"
     },
     "group_protect": {
       "DETECTS_OTHER_BOTS_MESSAGES_AND": "يكتشف رسائل البوتات الأخرى ويطردها.",

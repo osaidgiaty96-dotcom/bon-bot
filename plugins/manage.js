@@ -416,21 +416,61 @@ function menuText() {
   return text.trim();
 }
 
+// one emoji per settings category, so a row is quick to scan
+const CATEGORY_EMOJI = {
+  "عام": "⚙️",
+  "الحضور والقراءة": "👀",
+  "الحالات": "📸",
+  "الخاص": "💬",
+  "المكالمات": "📞",
+  "المجموعات": "👥",
+  "الوسائط": "🎨",
+  "النظام": "🛠️",
+};
+const categoryEmoji = (name) => CATEGORY_EMOJI[name] || "🔹";
+
+// WhatsApp renders a list sheet well up to ten rows; more than that and the
+// phone shows the plain body text instead of the sheet. So the first screen is
+// the categories (one row each) and the settings come after a tap, never more
+// than ten at a time. The same shape as «اختر القسم» in the menu.
 async function showMenu(message) {
+  const cats = catalog.settingsCatalog();
   return await message.sendList({
-    text: menuText(),
+    text: `${Lang.LIST_HEADER}\n${cats.map((c, i) => `${i + 1}. ${c.name}`).join("\n")}`,
     header: Lang.LIST_HEADER,
     body: Lang.LIST_BODY,
     footer: `${config.BOT_NAME} · v${config.VERSION}`,
     button: Lang.OPEN_SETTINGS,
-    sections: catalog.settingsCatalog().map((cat) => ({
-      title: cat.name,
-      rows: cat.items.map((item) => ({
-        title: item.title,
-        description: valueLabel(item),
-        id: ui.cmd("settings", item.key),
-      })),
-    })),
+    sections: [
+      {
+        title: Lang.LIST_HEADER,
+        rows: cats.map((cat, index) => ({
+          title: `${categoryEmoji(cat.name)} ${index + 1}. ${cat.name}`,
+          description: `${cat.items.length} ${Lang.SETTINGS_WORD || "إعداد"}`,
+          id: ui.cmd("settings", `cat:${index + 1}`),
+        })),
+      },
+    ],
+  });
+}
+
+async function showCategory(message, index) {
+  const cats = catalog.settingsCatalog();
+  const cat = cats[index - 1];
+  if (!cat) return await showMenu(message);
+  const rows = cat.items.slice(0, 9).map((item) => ({
+    title: `${categoryEmoji(cat.name)} ${item.title}`,
+    description: valueLabel(item),
+    id: ui.cmd("settings", item.key),
+  }));
+  rows.push({ title: Lang.BACK || "⬅️ رجوع", description: "", id: ui.cmd("settings") });
+  return await message.sendList({
+    text: `${categoryEmoji(cat.name)} *${cat.name}*\n` + cat.items.map((i, n) => `${n + 1}. ${i.title}`).join("\n"),
+    header: cat.name,
+    body: Lang.CATEGORY_BODY || "_اختار الإعداد اللي بغيتي تبدلو._",
+    footer: `${config.BOT_NAME} · v${config.VERSION}`,
+    button: Lang.OPEN_SETTINGS,
+    sections: [{ title: cat.name, rows }],
   });
 }
 
@@ -532,6 +572,7 @@ Module(
     const input = match[1]?.trim();
     if (!input) return await showMenu(message);
     const [first, ...rest] = input.split(/\s+/);
+    if (/^cat:\d+$/.test(first)) return await showCategory(message, parseInt(first.slice(4), 10));
     const all = catalog.allSettings();
     const s = /^\d+$/.test(first) ? all[parseInt(first) - 1] : catalog.settingFor(first);
     if (!s) {

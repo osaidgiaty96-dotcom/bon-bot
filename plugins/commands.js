@@ -367,17 +367,30 @@ Module(
       .join("\n");
     // .menu sections -> the numbered list; .menu 3 or .menu download -> that section
     const asked = String(match || "").trim().toLowerCase();
+    if (asked === "rest" || asked === "باقي") {
+      const tail = numbered.length > 10 ? numbered.slice(9) : [];
+      return await message.client.sendMessage(message.jid, {
+        text: tail.map((sec) => `${sec.index}. ${sec.title} — ${handlerPrefix}menu ${sec.index}`).join("\n"),
+      });
+    }
     if (asked === "sections" || asked === "section" || asked === "الأقسام") {
-      const sections = [
-        {
-          title: Lang.MENU_SECTIONS_TITLE || "الأقسام",
-          rows: numbered.map((sec) => ({
-            title: `${SECTION_EMOJI[sec.name] || "✦"} ${sec.index}. ${sec.title}`,
-            description: `${sec.count} ${Lang.MENU_COMMANDS_WORD || "أمر"}`,
-            id: `${handlerPrefix}menu ${sec.index}`,
-          })),
-        },
-      ];
+      // a WhatsApp list sheet is reliable up to ten rows; past that the phone
+      // shows plain text instead of the sheet, so the last row opens the rest
+      const head = numbered.length > 10 ? numbered.slice(0, 9) : numbered;
+      const rest = numbered.slice(head.length);
+      const rows = head.map((sec) => ({
+        title: `${SECTION_EMOJI[sec.name] || "✦"} ${sec.index}. ${sec.title}`,
+        description: `${sec.count} ${Lang.MENU_COMMANDS_WORD || "أمر"}`,
+        id: `${handlerPrefix}menu ${sec.index}`,
+      }));
+      if (rest.length) {
+        rows.push({
+          title: `➕ ${Lang.MENU_SECTIONS_REST || "باقي الأقسام"}`,
+          description: `${rest.length} ${Lang.MENU_COMMANDS_WORD || "أمر"}`,
+          id: `${handlerPrefix}menu rest`,
+        });
+      }
+      const sections = [{ title: Lang.MENU_SECTIONS_TITLE || "الأقسام", rows }];
       const body = `${Lang.MENU_SECTIONS_BODY || "اختار قسم وتشوف الأوامر ديالو:"}\n\n${numberedText}`;
       try {
         return await message.sendList({
