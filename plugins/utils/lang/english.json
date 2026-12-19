@@ -1108,7 +1108,15 @@
       "PIN_RESULTS": "_Pinterest results for {}_",
       "TIKTOK_DESC": "TikTok video downloader",
       "TIKTOK_USAGE": ".tiktok reply or link",
-      "NEED_TIKTOK": "_Need a TikTok URL_"
+      "NEED_TIKTOK": "_Need a TikTok URL_",
+      "PIN10_DESC": "Ten images for a description, as an album he can swipe, then pick one by number",
+      "PIN10_USAGE": ".pin خلفيات انمي\n.pin cats, 10",
+      "PIN10_NEED": "_What should I look for? Example:_ `.pin خلفيات انمي`",
+      "PIN10_SEARCHING": "_Looking for images of_ *{}* …",
+      "PIN10_NONE": "_No images found for_ *{}*_. Try other words._",
+      "PIN10_ALBUM": "*{} images for «{}»*\n_Swipe through them, then reply with the number you want._",
+      "PIN10_PICK": "_Reply with a number from 1 to {} to get that image in full quality._",
+      "PIN10_PICK_FAILED": "_That image could not be downloaded. Send_ `.pin` _again._"
     },
     "commands": {
       "INFO_DESC": "Gives command information",

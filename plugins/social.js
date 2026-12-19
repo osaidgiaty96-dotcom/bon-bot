@@ -11,6 +11,8 @@ const {
   tiktok,
   igStalk,
   fb,
+  gis,
+  getBuffer,
 } = require("./utils");
 const axios = require("axios");
 const { getString } = require("./utils/lang");
@@ -369,3 +371,97 @@ Module(
 );
 
 module.exports = { checkRedirect };
+
+// .pin <description>: ten web images for the description, swiped as an album, then a
+// numbered pick that sends the one he chose in full quality.
+const isJpegOrPng = (buf) =>
+  buf && buf.length > 3 && ["ffd8ff", "89504e"].includes(buf.subarray(0, 3).toString("hex"));
+const PIN_PICKS = new Map();
+const PIN_PICK_TTL = 15 * 60 * 1000;
+
+Module(
+  {
+    pattern: "pin ?(.*)",
+    desc: Lang.PIN10_DESC,
+    usage: Lang.PIN10_USAGE,
+    use: "search",
+  },
+  async (message, match) => {
+    const asked = String(match[1] || message.reply_message?.text || "").trim();
+    if (!asked) return await message.sendReply(Lang.PIN10_NEED);
+    const query = asked.split(",")[0].trim();
+
+    await message.sendReply(Lang.PIN10_SEARCHING.format(query));
+    let found = [];
+    try {
+      found = await gis(query, 30);
+    } catch (error) {
+      console.error("[pin] search failed:", error.message);
+    }
+    if (!Array.isArray(found) || !found.length) {
+      return await message.sendReply(Lang.PIN10_NONE.format(query));
+    }
+
+    // only keep what really is a picture, so nothing broken lands in the album
+    const picked = [];
+    for (const url of found) {
+      if (picked.length >= 10) break;
+      try {
+        const buffer = await getBuffer(url);
+        if (!isJpegOrPng(buffer)) continue;
+        picked.push({ url, buffer });
+      } catch (error) {
+        // a dead link is not an error for him: try the next result
+      }
+    }
+    if (!picked.length) {
+      return await message.sendReply(Lang.PIN10_NONE.format(query));
+    }
+
+    PIN_PICKS.set(message.jid, { query, urls: picked.map((p) => p.url), at: Date.now() });
+
+    // one album he can swipe through; if the album cannot be built, send them one by one
+    try {
+      await message.client.albumMessage(
+        message.jid,
+        picked.map((p, index) => ({
+          image: p.buffer,
+          ...(index === 0 ? { caption: Lang.PIN10_ALBUM.format(picked.length, query) } : {}),
+        })),
+        message.data
+      );
+    } catch (error) {
+      console.error("[pin] album failed, sending one by one:", error.message);
+      for (const p of picked) {
+        try {
+          await message.sendMessage({ image: p.buffer }, "image");
+        } catch (inner) {
+          console.error("[pin] single image failed:", inner.message);
+        }
+      }
+    }
+    await message.sendReply(Lang.PIN10_PICK.format(picked.length));
+  }
+);
+
+Module({ on: "text", followUp: true }, async (message) => {
+  const numberMatch = message.text?.match(/^\d+$/);
+  if (!numberMatch) return;
+  const entry = PIN_PICKS.get(message.jid);
+  if (!entry) return;
+  if (Date.now() - entry.at > PIN_PICK_TTL) {
+    PIN_PICKS.delete(message.jid);
+    return;
+  }
+  const chosen = parseInt(numberMatch[0], 10);
+  if (chosen < 1 || chosen > entry.urls.length) return;
+  PIN_PICKS.delete(message.jid);
+  try {
+    const buffer = await getBuffer(entry.urls[chosen - 1]);
+    if (!isJpegOrPng(buffer)) throw new Error("not a jpeg/png");
+    await message.sendMessage({ image: buffer }, "image");
+  } catch (error) {
+    console.error("[pin] chosen image failed:", error.message);
+    await message.sendReply(Lang.PIN10_PICK_FAILED);
+  }
+});
