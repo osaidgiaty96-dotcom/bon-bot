@@ -1,0 +1,17 @@
+import { Validators } from "./core/validators.js";
+import { Formatters } from "./core/formatters.js";
+import { FileUtils, ArrayUtils } from "./core/file-utils.js";
+export const isJSON = (str) => Validators.isJSON(str);
+export const isURL = (str) => Validators.isURL(str);
+export const generateRandomNumber = (length) => FileUtils.randomNumber(length);
+export const fileformat = (url) => FileUtils.getExtension(url);
+export const getFilesize = (filename) => FileUtils.getFileSize(filename);
+export const getRandom = (ext) => FileUtils.randomFilename(ext);
+export const sleep = (ms) => FileUtils.sleep(ms);
+export const runtime = (seconds) => Formatters.runtime(seconds);
+export const toMB = (size) => Formatters.bytesToMB(size);
+export const convertMsToTime = (milliseconds) => Formatters.msToTime(milliseconds);
+export const convertSecToDuration = (seconds) => Formatters.secToDuration(seconds);
+export const convertSecToTime = (seconds) => Formatters.secToTime(seconds);
+export const getRemaining = (time) => Formatters.timeRemaining(time);
+export const removeDuplicateArray = (array = []) => ArrayUtils.removeDuplicates(array);

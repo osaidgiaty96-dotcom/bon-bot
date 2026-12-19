@@ -1,0 +1,48 @@
+{
+  "ownerNumber": [
+    "212612882415"
+  ],
+  "teamNumber": [],
+  "timeZone": "Africa/Casablanca",
+  "prefix": ".",
+  "maintenance": [],
+  "stickers": {
+    "author": "OSAID",
+    "packname": "𝑩𝑶𝑵 𝑩𝑶𝑻"
+  },
+  "settings": {
+    "ownerNotifyOnline": false,
+    "useLimit": false,
+    "useCooldown": true,
+    "selfbot": false,
+    "autoReadMessage": false,
+    "autoReadStatus": false,
+    "autoCorrect": true
+  },
+  "call": {
+    "status": "reject"
+  },
+  "limit": {
+    "command": 30
+  },
+  "cfonts": {
+    "font": "block",
+    "align": "center",
+    "colors": [
+      "green",
+      "yellow"
+    ],
+    "background": "transparent",
+    "letterSpacing": 0,
+    "lineHeight": 0,
+    "space": true,
+    "maxLength": "0",
+    "gradient": false,
+    "independentGradient": false,
+    "transitionGradient": false,
+    "env": "node"
+  },
+  "commandOverrides": {},
+  "botName": "𝑩𝑶𝑵 𝑩𝑶𝑻",
+  "channel": "https://whatsapp.com/channel/0029VbD0b269Gv7Uu2AdVf1l"
+}

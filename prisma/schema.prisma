@@ -1,0 +1,110 @@
+// PostgreSQL edition of the ChisatoBOT schema.
+// MongoDB composite types (Settings, Participant, Afk, Level, UserStats, Antilink,
+// CommandUsage) are stored as JSON columns so the bot code keeps working unchanged.
+// Point DATABASE_URL at a dedicated schema, e.g. ...?schema=bonbot
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Group {
+  id                  String   @id @default(cuid())
+  groupId             String   @unique
+  subject             String
+  subjectOwnerPn      String?
+  addressingMode      String?
+  size                Int
+  creation            Int
+  owner               String?
+  ownerPn             String?
+  owner_country_code  String?
+  desc                String?
+  descOwner           String?
+  descOwnerPn         String?
+  descTime            Int?
+  linkedParent        String?
+  joinApprovalMode    Boolean? @default(false)
+  restrict            Boolean
+  announce            Boolean
+  isCommunity         Boolean
+  isCommunityAnnounce Boolean
+  memberAddMode       Boolean
+  participants        Json
+  ephemeralDuration   Int?     @default(0)
+  settings            Json
+}
+
+model User {
+  id       String  @id @default(cuid())
+  userId   String  @unique
+  name     String?
+  limit    Int
+  role     Role    @default(free)
+  expired  Int     @default(0)
+  isBanned Boolean @default(false)
+  afk      Json
+  level    Json?
+  stats    Json?
+}
+
+enum Role {
+  free
+  premium
+}
+
+enum Mode {
+  kick
+  delete
+}
+
+enum AntilinkList {
+  youtube
+  instagram
+  facebook
+  whatsapp
+  twitter
+  tiktok
+  all
+}
+
+model Session {
+  id        String  @id @default(cuid())
+  sessionId String  @unique
+  session   String?
+}
+
+model Admin {
+  id           String   @id @default(cuid())
+  phoneNumber  String   @unique
+  username     String   @unique
+  password     String
+  lastActivity DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model DashboardConfig {
+  id          String   @id @default(cuid())
+  key         String
+  ipWhitelist String[]
+  ipBlacklist String[]
+  updatedAt   DateTime @updatedAt
+}
+
+model GroupAuditLog {
+  id        String  @id @default(cuid())
+  groupId   String
+  actorPn   String
+  actorName String?
+  action    String
+  detail    String?
+  target    String?
+  createdAt Float
+
+  @@index([groupId, createdAt])
+}
