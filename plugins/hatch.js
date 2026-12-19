@@ -175,6 +175,51 @@ Module(
   }
 );
 
+// .ربط / .pair <number>: anyone can ask for a pairing code for their own number.
+// Guarded: one request per sender per few minutes, one link at a time, a cap on
+// how many linked bots this host carries, and a log line for every request.
+const PAIR_COOLDOWN_MS = 5 * 60 * 1000;
+const MAX_LINKED_BOTS = 5;
+const pairRequests = new Map();
+
+Module(
+  {
+    pattern: "(?:ربط|pair) ?(.*)",
+    use: "utility",
+    desc: Lang.PAIR_DESC,
+    usage: Lang.PAIR_USAGE,
+  },
+  async (m, match) => {
+    const number = cleanNumber(String(match[1] || "").replace(/[^0-9]/g, ""));
+    console.log(`[pair] request from ${m.sender || m.jid} for ${number || "(no number)"}`);
+    if (!isPhoneNumber(number)) return await m.sendReply(Lang.BAD_NUMBER);
+
+    const last = pairRequests.get(m.sender || m.jid) || 0;
+    if (Date.now() - last < PAIR_COOLDOWN_MS) {
+      const wait = Math.ceil((PAIR_COOLDOWN_MS - (Date.now() - last)) / 60000);
+      return await m.sendReply((Lang.PAIR_COOLDOWN || "_استنى {} دقيقة وعاود._").replace("{}", String(wait)));
+    }
+
+    const manager = currentBot()?.manager;
+    if (!manager) return await m.sendReply(Lang.FAILED);
+    if (hatchery.findBotByNumber(manager, number)) {
+      return await m.sendReply(Lang.ALREADY_RUNNING.format(number));
+    }
+    const linked = [...manager.bots.values()].filter((b) => hatchery.isHatchedId(b.sessionId)).length;
+    if (linked >= MAX_LINKED_BOTS) {
+      return await m.sendReply(Lang.PAIR_LIMIT || "_وصلنا للحد الأقصى ديال الأرقام المربوطة على هاد السيرفر._");
+    }
+
+    pairRequests.set(m.sender || m.jid, Date.now());
+    try {
+      return await begin(m, { type: "pairing", number });
+    } catch (error) {
+      console.error("[pair] failed:", error.message);
+      return await m.sendReply(Lang.PAIR_FAILED);
+    }
+  }
+);
+
 async function proceed(m, action) {
   if (action.kind === "begin") {
     clearWizard(m);

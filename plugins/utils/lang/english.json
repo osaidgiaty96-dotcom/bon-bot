@@ -1641,7 +1641,11 @@
       "MAIN_ONLY": "_Only the main bot can hatch or remove bots._",
       "GROUP_CONFIRM": "⚠️ *This is a group.* Anyone here could scan the QR code and link their own number as a bot on your server.\n\n_Reply *yes* to continue here, or run {p}hatch in a private chat instead._",
       "YES_WORD": "yes",
-      "CANCEL_HINT": "_To stop, send {p}hatch cancel_"
+      "CANCEL_HINT": "_To stop, send {p}hatch cancel_",
+      "PAIR_DESC": "Gives a pairing code for a WhatsApp number to link as a new bot.",
+      "PAIR_USAGE": ".pair 212612345678",
+      "PAIR_COOLDOWN": "_Wait {} minutes and try again._",
+      "PAIR_LIMIT": "_This host has reached its limit of linked numbers._"
     },
     "call": {
       "DESC": "Call a number from the bot, play audio or video to them and record their side",
