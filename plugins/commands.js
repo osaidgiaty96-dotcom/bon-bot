@@ -263,30 +263,38 @@ Module(
       if (cmd_name) cmd_obj[type_det].push(cmd_name);
     }
 
-    let final = "";
-    let i = 0;
     const handlerPrefix = helpPrefix();
-    const COLUMNS = 3;
-    const tables = types.map((n) => {
-      const names = cmd_obj[n].map((x) => handlerPrefix + x.trim());
-      const rows = [];
-      for (let k = 0; k < names.length; k += COLUMNS) rows.push(Array.from({ length: COLUMNS }, (_, c) => names[k + c] || ""));
-      const label = category(n).toUpperCase();
-      return { title: label, headers: [label, ...Array(COLUMNS - 1).fill("")], rows };
-    });
-    for (const n of types) {
-      for (const x of cmd_obj[n]) {
-        i = i + 1;
-        const label = category(n);
-        const newn = label.charAt(0).toUpperCase() + label.slice(1);
-        final += `${
-          final.includes(newn) ? "" : "\n\n╭════〘 *_`" + newn + "`_* 〙════⊷❍"
-        }\n┃${star}│ _\`${i}.\` ${handlerPrefix}${x.trim()}_${
-          cmd_obj[n]?.indexOf(x) === cmd_obj[n]?.length - 1
-            ? `\n┃${star}╰─────────────────❍\n╰══════════════════⊷❍`
-            : ""
-        }`;
-      }
+    // one line per command: the name he types, then the short Arabic description
+    const descByName = {};
+    for (const command of commands) {
+      const name = commandName(command);
+      if (!name) continue;
+      descByName[name] = String(command.desc || "").replace(/\s+/g, " ").replace(/\.$/, "").trim();
+    }
+    const sectionBlock = (n) => {
+      const rows = cmd_obj[n].map((x) => {
+        const name = x.trim();
+        const desc = descByName[name];
+        return `┃${star}│ ${handlerPrefix}${name}${desc ? ` — _${desc}_` : ""}`;
+      });
+      return `╭════〘 *_${category(n)}_* 〙════⊷❍\n${rows.join("\n")}\n╰══════════════════⊷❍`;
+    };
+    // a section can be asked for on its own: .menu <section>
+    const asked = String(match || "").trim().toLowerCase();
+    const picked = asked
+      ? types.find((n) => String(n).toLowerCase() === asked || category(n).toLowerCase().includes(asked))
+      : null;
+    const FULL_LIMIT = 4500;
+    const allSections = types.map(sectionBlock).join("\n\n");
+    const index = types.map((n) => `┃${star}│ \`${handlerPrefix}menu ${n}\` — _${category(n)}_ (${cmd_obj[n].length})`).join("\n");
+    let final;
+    if (picked) {
+      final = sectionBlock(picked);
+    } else if (allSections.length <= FULL_LIMIT) {
+      final = allSections;
+    } else {
+      // too long for one readable message: send the index, he picks a section
+      final = `╭════〘 *_${Lang.MENU_SECTIONS || "Sections"}_* 〙════⊷❍\n${index}\n╰══════════════════⊷❍`;
     }
 
     let cmdmenu = final.trim();
