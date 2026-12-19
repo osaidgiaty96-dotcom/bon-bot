@@ -320,6 +320,12 @@ Module(
     desc: Lang.MENU_DESC,
   },
   async (message, match) => {
+    // he asked for a heart on the message he sent, before the card goes out
+    try {
+      await message.react("🖤");
+    } catch (error) {
+      console.error("[menu] reaction failed:", error.message);
+    }
     const stars = ["✦", "✯", "✯", "✰", "◬"];
     const star = stars[Math.floor(Math.random() * stars.length)];
 

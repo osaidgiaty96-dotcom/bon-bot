@@ -41,6 +41,12 @@ const chain = compose(middleware);
 async function handle(raw, sock) {
   const env = normalize(raw, sock);
   if (!env) return;
+  // a direct chat is where he tests: one line proves the message reached the bot
+  // at all, so "it does not answer" can be told apart from "it never arrived"
+  if (String(env.jid || "").endsWith("@s.whatsapp.net")) {
+    const text = String(env.text || "");
+    console.log(`[in] direct message, ${text.length} chars, starts "${text.slice(0, 12)}"`);
+  }
   try {
     await chain(env, dispatch);
   } catch (error) {
