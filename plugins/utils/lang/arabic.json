@@ -85,7 +85,20 @@
       "MENU_SECTIONS_BUTTON": "اختار قسم",
       "MENU_SECTIONS_HINT": "إلا ما بانوش الأزرار، كتب `.menu` والرقم، بحال `.menu 1`",
       "MENU_COMMANDS_WORD": "أمر",
-      "MENU_BACK": "ترجع للأقسام:"
+      "MENU_BACK": "ترجع للأقسام:",
+      "MENU_L_DEV": "المطور",
+      "MENU_L_DATE": "التاريخ",
+      "MENU_L_TIME": "الوقت",
+      "MENU_L_UP": "التشغيل",
+      "MENU_L_SPEED": "السرعة",
+      "MENU_L_CMDS": "الأوامر",
+      "MENU_L_SECTIONS": "الأقسام",
+      "MENU_L_VERSION": "الإصدار",
+      "MENU_BTN_SECTIONS": "الأقسام",
+      "MENU_BTN_HELP": "المساعدة",
+      "MENU_BTN_DEV": "المطور",
+      "DEV_DESC": "معلومات المطور والإصدار.",
+      "MENU_CARD_HINT": "دوس على «الأقسام» باش تشوف الأوامر 👇"
     },
     "start_message": {
       "UPDATED": "*_تمّ تحديث 𝑩𝑶𝑵 𝑩𝑶𝑻 إلى v{}!_*",

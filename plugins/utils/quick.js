@@ -11,13 +11,13 @@ const ui = require("../../core/ui");
 
 const CHANNEL_LABEL = "قناة البوت";
 
-function buildButtons(replies) {
+function buildButtons(replies, { channel = true } = {}) {
   const wanted = replies
     .filter(([label, id]) => label && id)
     .map(([text, id]) => ({ text: ui.clip(text, ui.LIMITS.buttonText), id }));
-  const room = config.SUPPORT_GROUP ? 2 : 3;
+  const room = channel && config.SUPPORT_GROUP ? 2 : 3;
   const buttons = wanted.slice(0, room);
-  if (config.SUPPORT_GROUP) {
+  if (channel && config.SUPPORT_GROUP) {
     buttons.push({ text: CHANNEL_LABEL, url: config.SUPPORT_GROUP });
   }
   return buttons;

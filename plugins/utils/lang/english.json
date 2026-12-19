@@ -1206,7 +1206,20 @@
       "MENU_SECTIONS_BUTTON": "Pick a section",
       "MENU_SECTIONS_HINT": "If the buttons do not show, type `.menu` and the number, like `.menu 1`",
       "MENU_COMMANDS_WORD": "commands",
-      "MENU_BACK": "Back to the sections:"
+      "MENU_BACK": "Back to the sections:",
+      "MENU_L_DEV": "Developer",
+      "MENU_L_DATE": "Date",
+      "MENU_L_TIME": "Time",
+      "MENU_L_UP": "Uptime",
+      "MENU_L_SPEED": "Speed",
+      "MENU_L_CMDS": "Commands",
+      "MENU_L_SECTIONS": "Sections",
+      "MENU_L_VERSION": "Version",
+      "MENU_BTN_SECTIONS": "Sections",
+      "MENU_BTN_HELP": "Help",
+      "MENU_BTN_DEV": "Developer",
+      "DEV_DESC": "Developer and version information.",
+      "MENU_CARD_HINT": "Tap Sections to see the commands 👇"
     },
     "yt": {
       "NOT_YT_LINK": "Not a YouTube video link",

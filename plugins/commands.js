@@ -19,6 +19,40 @@ const { getString } = require("./utils/lang");
 const { sendQuickReplies } = require("./utils/quick");
 const Lang = getString("commands");
 
+// the styled menu card: a boxed information block, in Arabic, with his own name.
+// Everything here is real: the uptime and the speed come from this process and
+// from the message being answered, not from a fixed string.
+const pad2 = (n) => String(n).padStart(2, "0");
+function menuUptime(seconds) {
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const sec = Math.floor(seconds % 60);
+  if (d > 0) return `${d}ي ${h}س`;
+  if (h > 0) return `${h}س ${m}د`;
+  return `${m}د ${sec}ث`;
+}
+function menuCard({ botName, owner, version, commandCount, sectionCount, speedMs }) {
+  const now = new Date();
+  const date = `${pad2(now.getDate())}/${pad2(now.getMonth() + 1)}/${now.getFullYear()}`;
+  const time = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  const rows = [
+    [`👤 ${Lang.MENU_L_DEV || "المطور"}`, owner],
+    [`📅 ${Lang.MENU_L_DATE || "التاريخ"}`, date],
+    [`🕒 ${Lang.MENU_L_TIME || "الوقت"}`, time],
+    [`⏱️ ${Lang.MENU_L_UP || "التشغيل"}`, menuUptime(process.uptime())],
+    [`⚡ ${Lang.MENU_L_SPEED || "السرعة"}`, speedMs],
+    [`📦 ${Lang.MENU_L_CMDS || "الأوامر"}`, String(commandCount)],
+    [`🗂️ ${Lang.MENU_L_SECTIONS || "الأقسام"}`, String(sectionCount)],
+    [`🏷️ ${Lang.MENU_L_VERSION || "الإصدار"}`, `v${version}`],
+  ];
+  // a fixed frame: WhatsApp does not line up mixed emoji and Arabic text, so a
+  // computed width would look ragged on the phone
+  const top = `╭━━〔 *${botName}* 〕━━╮`;
+  const body = rows.map(([k, v]) => `┃ ${k} › ${v}`).join("\n");
+  return `${top}\n${body}\n╰━━━━━━━━━━━━━━╯`;
+}
+
 // a single channel button under the menu, as a real tap target
 async function sendChannelButton(message) {
   if (!config.SUPPORT_GROUP) return;
@@ -387,14 +421,26 @@ Module(
       console.error("[menu] picture could not be loaded:", error.message);
     }
     const media = picture && (Buffer.isBuffer(picture) ? picture : picture?.url ? { url: picture.url } : picture);
-    const shortHeader = `${Lang.MENU_CAPTION || "القائمة"}\n_${botName} · v${botVersion}_`;
-    // the buttons point at real sections: .menu <section> prints that section alone
+    // the reply time is real: it is measured from the incoming message
+    const stampMs = Number(message.data?.messageTimestamp || 0) * 1000;
+    const speedMs = stampMs ? `${((Date.now() - stampMs) / 1000).toFixed(2)}s` : "—";
+    const commandCount = commands.filter((c) => c.pattern && !c.excludeFromCommands).length;
+    const card = menuCard({
+      botName,
+      owner: botOwner,
+      version: botVersion,
+      commandCount,
+      sectionCount: types.length,
+      speedMs,
+    });
+    // three buttons, like the tidy menus he likes: the sections, the help, the developer
     const sectionReplies = [
-      ["📋 الأقسام", `${handlerPrefix}menu sections`],
-      ["🎮 الألعاب", `${handlerPrefix}games`],
+      [`📋 ${Lang.MENU_BTN_SECTIONS || "الأقسام"}`, `${handlerPrefix}menu sections`],
+      [`❓ ${Lang.MENU_BTN_HELP || "المساعدة"}`, `${handlerPrefix}list`],
+      [`👤 ${Lang.MENU_BTN_DEV || "المطور"}`, `${handlerPrefix}dev`],
     ];
     const hintLine =
-      Lang.MENU_SECTIONS_HINT || `اكتب ${handlerPrefix}menu والرقم، بحال ${handlerPrefix}menu 1`;
+      Lang.MENU_CARD_HINT || "دوس على «الأقسام» باش تشوف الأوامر 👇";
 
     if (!picked) {
       // exactly one message: his picture, a short header, and the buttons under it.
@@ -407,10 +453,10 @@ Module(
             message.client,
             message.jid,
             {
-              title: shortHeader,
+              title: card,
               footer: config.SUPPORT_GROUP || "",
               image: media,
-              buttons: require("./utils/quick").buildButtons(sectionReplies),
+              buttons: require("./utils/quick").buildButtons(sectionReplies, { channel: false }),
             },
             { quoted: message.data }
           );
@@ -422,7 +468,7 @@ Module(
       if (!sentCard) {
         // the same content as a plain message: the picture, the numbered sections
         // and the line that says how to open one by number
-        const fallback = `${shortHeader}\n\n${numberedText}\n\n${hintLine}`;
+        const fallback = `${card}\n\n${numberedText}\n\n${hintLine}`;
         try {
           await message.client.sendMessage(
             message.jid,
@@ -449,6 +495,29 @@ Module(
     }
   }
 );
+// the developer card: the same boxed style as the menu, without the command list
+Module(
+  {
+    pattern: "dev",
+    use: "utility",
+    desc: Lang.DEV_DESC || "معلومات المطور والإصدار.",
+  },
+  async (message) => {
+    const info = config.BOT_INFO.split(";");
+    const stampMs = Number(message.data?.messageTimestamp || 0) * 1000;
+    const speedMs = stampMs ? `${((Date.now() - stampMs) / 1000).toFixed(2)}s` : "—";
+    const card = menuCard({
+      botName: info[0] || Lang.MY_BOT,
+      owner: info[1] || Lang.NA,
+      version: VERSION,
+      commandCount: commands.filter((c) => c.pattern && !c.excludeFromCommands).length,
+      sectionCount: [...new Set(commands.filter((c) => c.pattern).map((c) => c.use || "general"))].length,
+      speedMs,
+    });
+    await message.sendReply(card);
+  }
+);
+
 Module(
   {
     pattern: "games ?(.*)",
