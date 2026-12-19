@@ -121,7 +121,9 @@ async function begin(m, method) {
         "pairing-limit": Lang.PAIR_LIMITED,
         cancelled: null,
       }[data.reason];
-      if (text !== null) await send({ text: p(text ?? Lang.FAILED) });
+      // the reason goes out with the failure: a generic line hides the cause
+      const detail = data.detail ? `\n\n_${String(data.detail).slice(0, 160)}_` : "";
+      if (text !== null) await send({ text: p(text ?? Lang.FAILED) + detail });
     }
   };
 

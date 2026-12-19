@@ -47,8 +47,15 @@ async function handle(raw, sock) {
     const text = String(env.text || "");
     console.log(`[in] direct message, ${text.length} chars, starts "${text.slice(0, 12)}"`);
   }
+  const startedAt = Date.now();
   try {
     await chain(env, dispatch);
+    // one line per slow message: which chat, which command, how long the chain took
+    const ms = Date.now() - startedAt;
+    if (ms > 1200) {
+      const cmd = String(env.parsedText || env.text || "").slice(0, 24);
+      console.log(`[timing] chain ${ms}ms in ${env.jid?.endsWith("@g.us") ? "group" : "dm"} for "${cmd}"`);
+    }
   } catch (error) {
     // a suspended Postgres connection must not cost the user their message:
     // reset the pool and run the same message through once more

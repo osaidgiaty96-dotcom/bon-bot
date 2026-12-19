@@ -92,7 +92,7 @@ async function startHatch({ manager, method, report }) {
     }
   };
 
-  const fail = async (reason, { logout = false } = {}) => {
+  const fail = async (reason, { logout = false, detail = "" } = {}) => {
     if (run.done) return;
     run.done = true;
     clearTimeout(run.timer);
@@ -100,7 +100,7 @@ async function startHatch({ manager, method, report }) {
     bot.hatch = null;
     await stopSocket(bot, { logout });
     await dropSession(manager, bot);
-    await emit("failed", { reason });
+    await emit("failed", { reason, detail });
   };
   run.fail = fail;
 
@@ -108,7 +108,8 @@ async function startHatch({ manager, method, report }) {
     method,
     onQr: (qr) => emit("qr", { qr }),
     onCode: (code) => emit("code", { code, number: method.number }),
-    onPairingError: (_error, { rateLimited } = {}) => fail(rateLimited ? "pairing-limit" : "pairing"),
+    onPairingError: (error, { rateLimited } = {}) =>
+      fail(rateLimited ? "pairing-limit" : "pairing", { detail: error?.message || String(error || "") }),
     onClose: async (statusCode) => {
       if (run.done) return true;
       const { DisconnectReason } = bindings;

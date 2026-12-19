@@ -21,10 +21,32 @@ const {
   startTempSweeper,
 } = require("./helpers");
 
+// bot.log stopped receiving lines after some restarts, which left the newest
+// failures invisible. This keeps the last lines in memory, independent of the
+// supervisor, so /selftest/log can always show what just happened.
+const RECENT_LINES = [];
+const RECENT_LIMIT = 600;
+function remember(line) {
+  const stamp = new Date().toISOString().slice(11, 19);
+  RECENT_LINES.push(`${stamp} ${line}`.slice(0, 400));
+  if (RECENT_LINES.length > RECENT_LIMIT) RECENT_LINES.splice(0, RECENT_LINES.length - RECENT_LIMIT);
+}
+function teeConsole() {
+  for (const method of ["log", "error", "warn"]) {
+    const original = console[method].bind(console);
+    console[method] = (...args) => {
+      try {
+        remember(args.map((a) => (typeof a === "string" ? a : a instanceof Error ? a.stack || a.message : JSON.stringify(a))).join(" "));
+      } catch (_) {}
+      original(...args);
+    };
+  }
+}
+
 const toMB = (bytes) => Math.round(bytes / 1024 / 1024);
 
 // which build is actually running: the deploy path is checked against this
-const BUILD = "2026-12-19 19:08 numbers-live";
+const BUILD = "2026-12-19 19:22 fast-path";
 
 function buildStatus(manager) {
   const mem = process.memoryUsage();
@@ -206,6 +228,9 @@ function createServer(manager) {
     if (path === "/health") {
       res.writeHead(200, { "Content-Type": "text/plain" });
       res.end("OK");
+    } else if (path === "/selftest/recent") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ lines: RECENT_LINES.slice(-300) }));
     } else if (path === "/selftest/number") {
       // what .<n> would resolve to, straight from the frozen map
       const params = new URL(req.url, "http://localhost").searchParams;
@@ -272,6 +297,7 @@ async function closeServer(server) {
 
 async function boot() {
   lifecycle.install();
+  teeConsole();
 
   ensureTempDir();
   startTempSweeper();
