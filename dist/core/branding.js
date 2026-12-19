@@ -2,7 +2,7 @@ export const BOT = {
     name: "𝑩𝑶𝑵 𝑩𝑶𝑻",
     owner: "OSAID",
     channel: "https://whatsapp.com/channel/0029VbD0b269Gv7Uu2AdVf1l",
-    pairingCode: "BONBOT23",
+    pairingCode: undefined,
     menuImage: "media/menu.png",
     version: "2.0",
 };
