@@ -82,7 +82,7 @@
       "ALIVE_PICK": "أشياء أخرى:",
       "MENU_SECTIONS_TITLE": "الأقسام",
       "MENU_SECTIONS_BODY": "اختار قسم وتشوف الأوامر ديالو:",
-      "MENU_SECTIONS_BUTTON": "اختار قسم",
+      "MENU_SECTIONS_BUTTON": "≡ فتح الأقسام",
       "MENU_SECTIONS_HINT": "إلا ما بانوش الأزرار، كتب `.menu` والرقم، بحال `.menu 1`",
       "MENU_COMMANDS_WORD": "أمر",
       "MENU_BACK": "ترجع للأقسام:",
@@ -100,7 +100,11 @@
       "DEV_DESC": "معلومات المطور والإصدار.",
       "MENU_CARD_HINT": "دوس على «الأقسام» باش تشوف الأوامر 👇",
       "MENU_SECTIONS_REST": "باقي الأقسام",
-      "MENU_L_CHANNEL": "القناة"
+      "MENU_L_CHANNEL": "القناة",
+      "MENU_DEV_ROW": "معلومات البوت والمطور",
+      "MENU_CHANNEL_ROW": "تابع القناة",
+      "CHANNEL_DESC": "رابط قناة البوت.",
+      "NO_CHANNEL": "ما كايناش قناة مضبوطة."
     },
     "start_message": {
       "UPDATED": "*_تمّ تحديث 𝑩𝑶𝑵 𝑩𝑶𝑻 إلى v{}!_*",

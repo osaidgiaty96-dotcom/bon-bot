@@ -1203,7 +1203,7 @@
       "ALIVE_PICK": "More:",
       "MENU_SECTIONS_TITLE": "Sections",
       "MENU_SECTIONS_BODY": "Pick a section to see its commands:",
-      "MENU_SECTIONS_BUTTON": "Pick a section",
+      "MENU_SECTIONS_BUTTON": "≡ Open sections",
       "MENU_SECTIONS_HINT": "If the buttons do not show, type `.menu` and the number, like `.menu 1`",
       "MENU_COMMANDS_WORD": "commands",
       "MENU_BACK": "Back to the sections:",
@@ -1221,7 +1221,11 @@
       "DEV_DESC": "Developer and version information.",
       "MENU_CARD_HINT": "Tap Sections to see the commands 👇",
       "MENU_SECTIONS_REST": "More sections",
-      "MENU_L_CHANNEL": "Channel"
+      "MENU_L_CHANNEL": "Channel",
+      "MENU_DEV_ROW": "Bot and developer info",
+      "MENU_CHANNEL_ROW": "Follow the channel",
+      "CHANNEL_DESC": "The bot channel link.",
+      "NO_CHANNEL": "No channel is configured."
     },
     "yt": {
       "NOT_YT_LINK": "Not a YouTube video link",

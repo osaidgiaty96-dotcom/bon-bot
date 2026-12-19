@@ -378,10 +378,12 @@ Module(
         text: tail.map((sec) => `${sec.index}. ${sec.title} — ${handlerPrefix}menu ${sec.index}`).join("\n"),
       });
     }
-    if (asked === "sections" || asked === "section" || asked === "الأقسام") {
-      // a WhatsApp list sheet is reliable up to ten rows; past that the phone
-      // shows plain text instead of the sheet, so the last row opens the rest
-      const head = numbered.length > 10 ? numbered.slice(0, 9) : numbered;
+    // the sections screen: one list message whose single button opens the sheet,
+    // the same kind of message the settings screen uses. A list is reliable up to
+    // about ten rows, so eight sections plus the developer and channel rows.
+    const sendSectionsList = async () => {
+      const limit = config.SUPPORT_GROUP ? 8 : 9;
+      const head = numbered.length > limit ? numbered.slice(0, limit - 1) : numbered;
       const rest = numbered.slice(head.length);
       const rows = head.map((sec) => ({
         title: `${SECTION_EMOJI[sec.name] || "✦"} ${sec.index}. ${sec.title}`,
@@ -395,21 +397,36 @@ Module(
           id: `${handlerPrefix}menu rest`,
         });
       }
-      const sections = [{ title: Lang.MENU_SECTIONS_TITLE || "الأقسام", rows }];
-      const body = `${Lang.MENU_SECTIONS_BODY || "اختار قسم وتشوف الأوامر ديالو:"}\n\n${numberedText}`;
-      try {
-        return await message.sendList({
-          header: Lang.MENU_SECTIONS_TITLE || "الأقسام",
-          body,
-          text: `${body}\n\n${Lang.MENU_SECTIONS_HINT || `اكتب ${handlerPrefix}menu والرقم، بحال ${handlerPrefix}menu 1`}`,
-          button: Lang.MENU_SECTIONS_BUTTON || "اختار قسم",
-          footer: config.SUPPORT_GROUP || "",
-          sections,
+      rows.push({
+        title: `👤 ${Lang.MENU_BTN_DEV || "المطور"}`,
+        description: Lang.MENU_DEV_ROW || "معلومات البوت والمطور",
+        id: `${handlerPrefix}dev`,
+      });
+      if (config.SUPPORT_GROUP) {
+        rows.push({
+          title: `📢 ${Lang.MENU_CHANNEL || "قناة البوت"}`,
+          description: Lang.MENU_CHANNEL_ROW || "تابع القناة",
+          id: `${handlerPrefix}channel`,
         });
+      }
+      const body = Lang.MENU_SECTIONS_BODY || "اختار قسم وتشوف الأوامر ديالو:";
+      return await message.sendList({
+        header: Lang.MENU_SECTIONS_TITLE || "الأقسام",
+        body,
+        text: `${body}\n\n${numberedText}\n\n${hintLine}`,
+        button: Lang.MENU_SECTIONS_BUTTON || "≡ فتح الأقسام",
+        footer: config.SUPPORT_GROUP || "",
+        sections: [{ title: Lang.MENU_SECTIONS_TITLE || "الأقسام", rows }],
+      });
+    };
+
+    if (asked === "sections" || asked === "section" || asked === "الأقسام") {
+      try {
+        return await sendSectionsList();
       } catch (error) {
         console.error("[menu] section list failed, sending text:", error.message);
         return await message.client.sendMessage(message.jid, {
-          text: `${body}\n\n${Lang.MENU_SECTIONS_HINT || `اكتب ${handlerPrefix}menu والرقم، بحال ${handlerPrefix}menu 1`}`,
+          text: `${numberedText}\n\n${hintLine}`,
         });
       }
     }
@@ -493,42 +510,25 @@ Module(
     const hintLine = Lang.MENU_CARD_HINT || "👇 اختار من الأزرار";
 
     if (!picked) {
-      // exactly one message: his picture, a short header, and the buttons under it.
-      // The commands themselves come only when he taps a section.
-      const ui = require("../core/ui");
-      let sentCard = false;
-      if (ui.enabled()) {
+      // The card, then the sections as the same kind of screen the settings use:
+      // a list message whose one button opens the sheet. WhatsApp cannot put a
+      // picture on a list message, so the picture is its own message and the list
+      // follows it: same button, same mechanism as «≡ فتح الإعدادات».
+      const fallback = `${card}\n\n${numberedText}\n\n${hintLine}`;
+      if (media) {
         try {
-          await ui.sendInteractive(
-            message.client,
-            message.jid,
-            {
-              title: card,
-              footer: "",
-              image: media,
-              // three buttons: the sections, the developer card, and the channel as a
-              // real tap target (the channel link never appears in the card text)
-              buttons: require("./utils/quick").buildButtons(sectionReplies),
-            },
-            { quoted: message.data }
-          );
-          sentCard = true;
+          await message.client.sendMessage(message.jid, { image: media, caption: card });
         } catch (error) {
-          console.error("[menu] the button card was refused, sending the text fallback:", error.message);
+          console.error("[menu] picture failed, sending the card as text:", error.message);
+          await message.client.sendMessage(message.jid, { text: fallback });
         }
+      } else {
+        await message.client.sendMessage(message.jid, { text: fallback });
       }
-      if (!sentCard) {
-        // the same content as a plain message: the picture, the numbered sections
-        // and the line that says how to open one by number
-        const fallback = `${card}\n\n${numberedText}\n\n${hintLine}`;
-        try {
-          await message.client.sendMessage(
-            message.jid,
-            media ? { image: media, caption: fallback } : { text: fallback }
-          );
-        } catch (error) {
-          console.error("[menu] text fallback failed:", error.message);
-        }
+      try {
+        await sendSectionsList();
+      } catch (error) {
+        console.error("[menu] the sections list failed:", error.message);
       }
       return;
     }
@@ -547,6 +547,19 @@ Module(
     }
   }
 );
+// the channel link, reachable from the sections list without putting a URL in the card
+Module(
+  {
+    pattern: "channel",
+    use: "utility",
+    desc: Lang.CHANNEL_DESC || "رابط قناة البوت.",
+  },
+  async (message) => {
+    if (!config.SUPPORT_GROUP) return await message.sendReply(Lang.NO_CHANNEL || "ما كايناش قناة مضبوطة.");
+    return await message.sendReply(`${Lang.MENU_CHANNEL || "قناة البوت"}:\n${config.SUPPORT_GROUP}`);
+  }
+);
+
 // the developer card: the same boxed style as the menu, without the command list
 Module(
   {
