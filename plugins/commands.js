@@ -322,23 +322,33 @@ Module(
     const menu = Lang.MENU.replace(/\{(\w+)\}/g, (all, key) => (key in fill ? fill[key] : all));
     const menuFooter = Lang.MENU_FOOTER.replaceAll("{p}", handlerPrefix).replaceAll("{channel}", config.SUPPORT_GROUP || "");
     const menuText = `${menu}\n\n${menuFooter}`;
-    // The full menu goes out as text, first and on its own. It must never wait on
-    // an upload or on the picture, and it must arrive even when those fail.
+    // 1. The full menu as text, first and on its own: nothing can cut it and
+    // nothing can take it down.
     try {
       await message.client.sendMessage(message.jid, { text: menuText });
     } catch (error) {
       console.error("Error sending menu text:", error.message);
     }
-    // Then, best effort, the picture he set with .setimage (the shipped default is skipped).
-    if (imageSetting !== "default") {
-      try {
-        const stored = mediaRef(imageSetting);
-        const image = stored ? (await loadMedia(stored))?.data : { url: imageSetting };
-        if (image) await message.client.sendMessage(message.jid, { image });
-      } catch (error) {
-        console.error("[menu] picture skipped:", error.message);
+    // 2. His picture, on its own, with a short caption. Independent of the text:
+    // if the picture cannot be built or sent, the menu is already delivered.
+    try {
+      const stored = mediaRef(imageSetting);
+      const image =
+        imageSetting === "default"
+          ? await fs.promises.readFile(path.join(__dirname, "utils", "images", "default.png"))
+          : stored
+            ? (await loadMedia(stored))?.data
+            : { url: imageSetting };
+      if (image) {
+        await message.client.sendMessage(message.jid, {
+          image,
+          caption: Lang.MENU_CAPTION || botName,
+        });
       }
+    } catch (error) {
+      console.error("[menu] picture skipped:", error.message);
     }
+    // 3. The channel and settings buttons.
     await sendChannelButtons(message, handlerPrefix);
   }
 );

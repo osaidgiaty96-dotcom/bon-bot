@@ -1182,7 +1182,8 @@
       "CAT_SYSTEM": "system",
       "CAT_UTILITY": "utility",
       "CAT_WHATSAPP": "whatsapp",
-      "CAT_GAME": "game"
+      "CAT_GAME": "game",
+      "MENU_CAPTION": "Menu"
     },
     "yt": {
       "NOT_YT_LINK": "Not a YouTube video link",

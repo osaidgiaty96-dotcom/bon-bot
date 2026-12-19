@@ -72,7 +72,8 @@
       "CAT_SYSTEM": "النظام",
       "CAT_UTILITY": "أدوات",
       "CAT_WHATSAPP": "واتساب",
-      "CAT_GAME": "ألعاب"
+      "CAT_GAME": "ألعاب",
+      "MENU_CAPTION": "قائمة الأوامر"
     },
     "start_message": {
       "UPDATED": "*_تمّ تحديث 𝑩𝑶𝑵 𝑩𝑶𝑻 إلى v{}!_*",
