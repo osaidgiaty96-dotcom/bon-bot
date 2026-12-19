@@ -41,59 +41,33 @@ function describeBot(bot, index) {
   return Lang.LIST_ITEM.format(index + 1, number, status, source);
 }
 
-// The code message, with one-tap copy. He wants two targets: the number and the
-// code. One message with both buttons is tried first; if the client refuses two
-// copy buttons in one message, each goes in its own message with its own button.
-// Whatever happens, both values still go out as plain lines he can select.
+// The code message, with one-tap copy: WhatsApp's own copy button carries the
+// code. The library has two spellings for it, so both are tried, and if the
+// client refuses both the code still goes out alone on its own line as a clean
+// copy target. The number rides in the text, not on a button.
 async function sendCodeWithCopy(parent, jid, { code, number }) {
   if (!parent?.sock || !parent.isConnected) return false;
   const ui = require("../core/ui");
-  const numberLabel = Lang.CODE_COPY_NUMBER || "نسخ الرقم";
-  const codeLabel = Lang.CODE_COPY_BTN || "نسخ الكود";
+  const label = Lang.CODE_COPY_BTN || "نسخ الكود";
   const send = async (buttons, text) => {
     await parent.inSession(() =>
       ui.sendInteractive(parent.sock, jid, { title: text, footer: "", buttons }, { quoted: null }),
     );
   };
-  const copy = (value) => ({
-    name: "copy_code",
-    buttonParamsJson: JSON.stringify({ copy_code: value }),
-  });
-  const copyAlt = (label, value) => ({
-    name: "cta_copy",
-    buttonParamsJson: JSON.stringify({ display_text: label, copy_code: value }),
-  });
-
-  // both targets in one message
-  try {
-    await send([copy(number), copy(code)], `${number}\n${code}\n\n${numberLabel} · ${codeLabel}`);
-    console.log("[pair] number and code sent with two copy buttons");
-    return true;
-  } catch (error) {
-    console.error("[pair] two copy buttons refused:", error.message);
-  }
-
-  // one message each, number first then the code
-  let sentAny = false;
-  for (const [label, value] of [
-    [numberLabel, number],
-    [codeLabel, code],
-  ]) {
-    let sent = false;
-    for (const button of [copy(value), copyAlt(label, value)]) {
-      try {
-        await send([button], `${value}\n\n${label}`);
-        sent = true;
-        sentAny = true;
-        console.log(`[pair] ${label} sent with the ${button.name} button`);
-        break;
-      } catch (error) {
-        console.error(`[pair] ${button.name} refused for ${label}:`, error.message);
-      }
+  const attempts = [
+    { name: "copy_code", buttonParamsJson: JSON.stringify({ copy_code: code }) },
+    { name: "cta_copy", buttonParamsJson: JSON.stringify({ display_text: label, copy_code: code }) },
+  ];
+  for (const button of attempts) {
+    try {
+      await send([button], `${code}\n\n${label}`);
+      console.log(`[pair] code sent with the ${button.name} button`);
+      return true;
+    } catch (error) {
+      console.error(`[pair] ${button.name} refused:`, error.message);
     }
-    if (!sent) console.error(`[pair] no copy button accepted for ${label}`);
   }
-  return sentAny;
+  return false;
 }
 
 // replies go through whichever socket the requesting bot has now, it may reconnect mid-link
