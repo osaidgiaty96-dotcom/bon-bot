@@ -271,7 +271,7 @@ async function serve(req, res) {
   }
 
   if (path === "/admin" && req.method === "GET") {
-    return send(res, 200, page());
+    return send(res, 200, page(), "text/html; charset=utf-8");
   }
 
   if (path === "/admin/login" && req.method === "POST") {
