@@ -234,6 +234,7 @@ const MAXMB = Math.round((MAX_MEDIA_BYTES || 8 * 1024 * 1024) / 1048576);
 
 Module(
   {
+    http: true,
     on: "/admin/*",
     method: ["GET", "POST"],
     maxBody: 12,
