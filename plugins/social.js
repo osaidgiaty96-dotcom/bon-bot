@@ -432,9 +432,13 @@ Module(
     // Every send step gets its own ceiling. A relay that never resolves is what
     // left him with the searching line and nothing after it: the carousel upload
     // was awaited with no timer, so the album fallback below it never ran.
+    // Groups are the case that failed for him: a rich carousel and a media album
+    // are both refused or silently dropped there while the same send works in a
+    // DM. In a group the pictures go one at a time, each with its own ceiling.
+    const inGroup = String(message.jid || "").endsWith("@g.us");
     let sentCarousel = false;
     let delivered = false;
-    if (config.PIN_CAROUSEL !== false) {
+    if (!inGroup && config.PIN_CAROUSEL !== false) {
       try {
         await withTimeout(
           message.sendCarousel({
@@ -456,7 +460,17 @@ Module(
         console.error("[pin] carousel refused or too slow, sending the album:", error.message);
       }
     }
-    if (!sentCarousel) {
+    if (!sentCarousel && inGroup) {
+      console.log(`[pin] group send: ${picked.length} pictures one by one`);
+      for (const p of picked) {
+        try {
+          await withTimeout(message.sendMessage({ image: p.buffer }, "image"), 20000, "[pin] group image");
+          delivered = true;
+        } catch (inner) {
+          console.error("[pin] group image failed:", inner.message);
+        }
+      }
+    } else if (!sentCarousel) {
       try {
         await withTimeout(
           message.client.albumMessage(

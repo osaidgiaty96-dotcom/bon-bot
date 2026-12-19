@@ -23,7 +23,7 @@ const {
 const toMB = (bytes) => Math.round(bytes / 1024 / 1024);
 
 // which build is actually running: the deploy path is checked against this
-const BUILD = "2026-12-19 19:12 pin-send-timeout";
+const BUILD = "2026-12-19 19:20 pin-group";
 
 function buildStatus(manager) {
   const mem = process.memoryUsage();
@@ -50,7 +50,7 @@ function buildStatus(manager) {
 // and report how long each stage took. It sends no WhatsApp message; it exists so
 // the timing can be measured instead of guessed. Removed once verified.
 let pinSelftestBusy = false;
-async function runPinSelftest(query, manager, sendToSelf = false) {
+async function runPinSelftest(query, manager, sendToSelf = false, sendToGroup = false) {
   if (!query) return { error: "q is required" };
   if (pinSelftestBusy) return { error: "busy" };
   pinSelftestBusy = true;
@@ -108,6 +108,38 @@ async function runPinSelftest(query, manager, sendToSelf = false) {
           result.singleError = error.message;
         }
         result.singleMs = Date.now() - tSend;
+        if (sendToGroup) {
+          // the failing case: a real group, the way he uses .pin
+          try {
+            const groups = await withTimeout(bot.sock.groupFetchAllParticipating(), 20000, "[pin] groups");
+            const jids = Object.keys(groups || {});
+            const target =
+              jids.find((j) => /bon/i.test(String(groups[j]?.subject || ""))) || jids[0];
+            result.group = groups?.[target]?.subject || target;
+            const tAlbum = Date.now();
+            try {
+              await withTimeout(
+                bot.sock.albumMessage(target, picked.slice(0, 2).map((p) => ({ image: p.buffer })), undefined),
+                30000,
+                "[pin] group album",
+              );
+              result.groupAlbum = true;
+            } catch (error) {
+              result.groupAlbumError = error.message;
+            }
+            result.groupAlbumMs = Date.now() - tAlbum;
+            const tOne = Date.now();
+            try {
+              await withTimeout(bot.sock.sendMessage(target, { image: picked[0].buffer }), 20000, "[pin] group image");
+              result.groupImage = true;
+            } catch (error) {
+              result.groupImageError = error.message;
+            }
+            result.groupImageMs = Date.now() - tOne;
+          } catch (error) {
+            result.groupError = error.message;
+          }
+        }
         if (picked.length > 1) {
           const tAlbum = Date.now();
           try {
@@ -146,7 +178,7 @@ function createServer(manager) {
     } else if (path === "/selftest/pin") {
       const params = new URL(req.url, "http://localhost").searchParams;
       const q = params.get("q") || "";
-      runPinSelftest(q, manager, params.get("send") === "1")
+      runPinSelftest(q, manager, params.get("send") === "1", params.get("group") === "1")
         .then((out) => {
           res.writeHead(200, { "Content-Type": "application/json" });
           res.end(JSON.stringify(out));
