@@ -99,7 +99,8 @@
       "MENU_BTN_DEV": "المطور",
       "DEV_DESC": "معلومات المطور والإصدار.",
       "MENU_CARD_HINT": "دوس على «الأقسام» باش تشوف الأوامر 👇",
-      "MENU_SECTIONS_REST": "باقي الأقسام"
+      "MENU_SECTIONS_REST": "باقي الأقسام",
+      "MENU_L_CHANNEL": "القناة"
     },
     "start_message": {
       "UPDATED": "*_تمّ تحديث 𝑩𝑶𝑵 𝑩𝑶𝑻 إلى v{}!_*",

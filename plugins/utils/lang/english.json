@@ -1220,7 +1220,8 @@
       "MENU_BTN_DEV": "Developer",
       "DEV_DESC": "Developer and version information.",
       "MENU_CARD_HINT": "Tap Sections to see the commands 👇",
-      "MENU_SECTIONS_REST": "More sections"
+      "MENU_SECTIONS_REST": "More sections",
+      "MENU_L_CHANNEL": "Channel"
     },
     "yt": {
       "NOT_YT_LINK": "Not a YouTube video link",

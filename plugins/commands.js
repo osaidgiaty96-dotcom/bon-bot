@@ -43,7 +43,7 @@ function menuUptime(seconds) {
 // No box drawing and no vertical bars: Arabic is right to left, so frame
 // characters land on the wrong side and read as stray lines. One line per item,
 // an emoji at the start, the label in Arabic, the value after it.
-function menuCard({ botName, owner, version, commandCount, sectionCount, speedText }) {
+function menuCard({ botName, owner, version, commandCount, sectionCount, speedText, channel = "" }) {
   const now = new Date();
   const date = `${pad2(now.getDate())}/${pad2(now.getMonth() + 1)}/${now.getFullYear()}`;
   const time = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
@@ -58,6 +58,7 @@ function menuCard({ botName, owner, version, commandCount, sectionCount, speedTe
     `📦 ${Lang.MENU_L_CMDS || "الأوامر"} : ${commandCount}`,
     `🗂️ ${Lang.MENU_L_SECTIONS || "الأقسام"} : ${sectionCount}`,
     `🏷️ ${Lang.MENU_L_VERSION || "الإصدار"} : v${version}`,
+    ...(channel ? [`📢 ${Lang.MENU_L_CHANNEL || "القناة"} : ${channel}`] : []),
     "",
     Lang.MENU_CARD_HINT || "👇 اختار من الأزرار",
   ].join("\n");
@@ -505,7 +506,7 @@ Module(
               title: card,
               footer: "",
               image: media,
-              buttons: require("./utils/quick").buildButtons(sectionReplies),
+              buttons: require("./utils/quick").buildButtons(sectionReplies, { channel: false }),
             },
             { quoted: message.data }
           );
@@ -562,6 +563,7 @@ Module(
       commandCount: commands.filter((c) => c.pattern && !c.excludeFromCommands).length,
       sectionCount: [...new Set(commands.filter((c) => c.pattern).map((c) => c.use || "general"))].length,
       speedText,
+      channel: config.SUPPORT_GROUP || "",
     });
     await message.sendReply(card);
   }
