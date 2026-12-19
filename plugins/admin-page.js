@@ -10,10 +10,11 @@
 const crypto = require("node:crypto");
 const config = require("../config");
 const { Module } = require("../main");
-const { setVar } = require("./manage");
+const configStore = require("../core/config/store");
+const setVar = (key, value) => configStore.set(key, value, { persist: true });
 const { saveMedia, MAX_MEDIA_BYTES } = require("../core/db/models/media");
 const { getLogs } = require("../core/logbuffer");
-const { version } = require("../package.json");
+const version = require("../package.json").version;
 
 const COOKIE = "bonbot_admin";
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -321,3 +322,5 @@ Module(
     return json(res, 404, { ok: false, error: "not found" });
   }
 );
+
+console.log("[admin] control page ready at /admin");
