@@ -71,13 +71,15 @@ function uptimeText(seconds) {
   return parts.join(" ");
 }
 
-function botState(bots) {
-  const list = Array.isArray(bots) ? bots : [...(bots?.values?.() || [])];
-  const live = list.find((bot) => bot.connected) || list[0] || null;
+function botState(manager) {
+  const list = manager?.bots ? [...manager.bots.values()] : Array.isArray(manager) ? manager : [];
+  const isLive = (bot) => Boolean(bot && (bot.connected ?? (bot.isConnected && bot.sock)));
+  const live = list.find(isLive) || list[0] || null;
+  const number = live?.number || (live?.authState?.hasAccountId?.() ? live.authState.getAccountId() : "");
   const info = String(config.BOT_INFO || "").split(";");
   return {
-    connected: Boolean(live && live.connected),
-    number: live?.number ? `+${live.number}` : "",
+    connected: isLive(live),
+    number: number ? `+${String(number).replace(/[^\d]/g, "")}` : "",
     uptime: uptimeText(process.uptime()),
     memory: Math.round(process.memoryUsage().rss / 1048576),
     node: process.version,
