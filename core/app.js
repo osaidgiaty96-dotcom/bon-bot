@@ -23,7 +23,7 @@ const {
 const toMB = (bytes) => Math.round(bytes / 1024 / 1024);
 
 // which build is actually running: the deploy path is checked against this
-const BUILD = "2026-12-19 19:27 pin-group+log";
+const BUILD = "2026-12-19 19:38 log-tail";
 
 function buildStatus(manager) {
   const mem = process.memoryUsage();
@@ -175,6 +175,20 @@ function createServer(manager) {
     if (path === "/health") {
       res.writeHead(200, { "Content-Type": "text/plain" });
       res.end("OK");
+    } else if (path === "/selftest/log") {
+      // the last lines of bot.log, so a failing send can be read from the host
+      try {
+        const fs = require("fs");
+        const path_ = require("path").join(__dirname, "..", "bot.log");
+        const n = Math.min(Number(new URL(req.url, "http://localhost").searchParams.get("n") || 200) || 200, 500);
+        const text = fs.existsSync(path_) ? fs.readFileSync(path_, "utf8") : "";
+        const lines = text.split("\n").filter(Boolean).slice(-n);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ lines }));
+      } catch (error) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: error.message }));
+      }
     } else if (path === "/selftest/pin") {
       const params = new URL(req.url, "http://localhost").searchParams;
       const q = params.get("q") || "";

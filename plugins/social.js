@@ -470,7 +470,7 @@ Module(
           await withTimeout(message.sendMessage({ image: p.buffer }, "image"), 20000, "[pin] group image");
           delivered = true;
         } catch (inner) {
-          console.error("[pin] group image failed:", inner.message);
+          console.error("[pin] group image failed:", inner?.stack || inner?.message || inner);
         }
       }
     } else if (!sentCarousel) {
