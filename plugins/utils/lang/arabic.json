@@ -75,7 +75,11 @@
       "CAT_GAME": "ألعاب",
       "MENU_CAPTION": "قائمة الأوامر",
       "MENU_CHANNEL": "قناة البوت",
-      "MENU_SECTIONS": "الأقسام"
+      "MENU_SECTIONS": "الأقسام",
+      "MENU_PICK": "اختار من هنا 👇",
+      "GAMES_PICK": "اختار لعبة:",
+      "INFO_PICK": "أشياء أخرى:",
+      "ALIVE_PICK": "أشياء أخرى:"
     },
     "start_message": {
       "UPDATED": "*_تمّ تحديث 𝑩𝑶𝑵 𝑩𝑶𝑻 إلى v{}!_*",

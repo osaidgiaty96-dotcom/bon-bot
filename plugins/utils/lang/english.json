@@ -1193,7 +1193,11 @@
       "CAT_GAME": "game",
       "MENU_CAPTION": "Menu",
       "MENU_CHANNEL": "Bot channel",
-      "MENU_SECTIONS": "Sections"
+      "MENU_SECTIONS": "Sections",
+      "MENU_PICK": "Pick from here 👇",
+      "GAMES_PICK": "Pick a game:",
+      "INFO_PICK": "More:",
+      "ALIVE_PICK": "More:"
     },
     "yt": {
       "NOT_YT_LINK": "Not a YouTube video link",

@@ -75,6 +75,10 @@ Module(
     const diff = process.hrtime(start);
     const ms = (diff[0] * 1e3 + diff[1] / 1e6).toFixed(2);
     await message.edit(Lang.PING_LATENCY.format(ms), message.jid, sent_msg.key);
+    await require("./utils/quick").sendQuickReplies(message, Lang.ALIVE_PICK || "أشياء أخرى:", [
+      ["📋 القائمة", `${require("../core/plugins/registry").helpPrefix()}menu`],
+      ["⚡ الحالة", `${require("../core/plugins/registry").helpPrefix()}alive`],
+    ]);
   }
 );
 

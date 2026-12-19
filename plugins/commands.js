@@ -16,6 +16,7 @@ const { setVar } = require("./manage");
 const { getTotalUserCount } = require("../core/store");
 const { parseAliveMessage, sendAliveMessage } = require("./utils/alive-parser");
 const { getString } = require("./utils/lang");
+const { sendQuickReplies } = require("./utils/quick");
 const Lang = getString("commands");
 
 // a single channel button under the menu, as a real tap target
@@ -103,6 +104,10 @@ Module(
       ].filter(Boolean),
       text: infoMessage,
     });
+    await sendQuickReplies(message, Lang.INFO_PICK || "أشياء أخرى:", [
+      ["📋 القائمة", `${helpPrefix()}menu`],
+      ["🎮 الألعاب", `${helpPrefix()}games`],
+    ]);
   }
 );
 
@@ -182,6 +187,10 @@ Module(
   },
   async (message, match) => {
     await parseAlive(message, config.ALIVE);
+    await sendQuickReplies(message, Lang.ALIVE_PICK || "أشياء أخرى:", [
+      ["📋 القائمة", `${helpPrefix()}menu`],
+      ["📥 التحميل", `${helpPrefix()}menu download`],
+    ]);
   }
 );
 
@@ -338,39 +347,44 @@ Module(
       picture = null;
       console.error("[menu] picture could not be loaded:", error.message);
     }
-    const header = fits ? menuText : `${Lang.MENU_CAPTION || "Menu"}\n_${botName} · v${botVersion}_`;
-    let sentWithPicture = false;
+    const shortHeader = `${Lang.MENU_CAPTION || "القائمة"}\n_${botName} · v${botVersion}_`;
+    // the buttons point at real sections: .menu <section> prints that section alone
+    const sectionReplies = [
+      ["📥 التحميل", `${handlerPrefix}menu download`],
+      ["🎮 الألعاب", `${handlerPrefix}games`],
+    ];
+
+    // Three steps, so nothing depends on the buttons rendering:
+    // 1. the picture, as a normal image whose caption is the menu (or a short
+    //    header when the menu is too long for a caption) - a plain image always
+    //    arrives, so the picture stays attached to the menu;
+    // 2. the quick-reply buttons, best effort, with a text fallback inside;
+    // 3. the complete menu as one text message when it did not fit the caption.
+    let sentPicture = false;
     if (picture) {
+      const media = Buffer.isBuffer(picture) ? picture : picture?.url ? { url: picture.url } : picture;
       try {
-        await message.sendButtons({
-          image: picture,
-          title: header,
-          footer: config.SUPPORT_GROUP || "",
-          buttons: [{ text: Lang.MENU_CHANNEL || "قناة البوت", url: config.SUPPORT_GROUP }],
+        await message.client.sendMessage(message.jid, {
+          image: media,
+          caption: fits ? menuText : shortHeader,
         });
-        sentWithPicture = true;
+        sentPicture = true;
       } catch (error) {
-        console.error("[menu] picture message failed, sending text instead:", error.message);
+        console.error("[menu] picture failed, sending text instead:", error.message);
       }
     }
+    if (sentPicture) {
+      await sendQuickReplies(message, Lang.MENU_PICK || "اختار من هنا 👇", sectionReplies);
+    } else {
+      // no picture: the menu rides in the text, and the actions are listed under it
+      await sendQuickReplies(message, fits ? menuText : shortHeader, sectionReplies);
+    }
     if (!fits) {
-      // the complete menu, in one message, after the picture
       try {
         await message.client.sendMessage(message.jid, { text: menuText });
       } catch (error) {
         console.error("Error sending menu text:", error.message);
       }
-    }
-    if (!sentWithPicture) {
-      // no picture: the menu still goes, as text, with the button under it
-      if (fits) {
-        try {
-          await message.client.sendMessage(message.jid, { text: menuText });
-        } catch (error) {
-          console.error("Error sending menu text:", error.message);
-        }
-      }
-      await sendChannelButton(message);
     }
   }
 );
@@ -407,6 +421,10 @@ Module(
       rows,
       text: response,
     });
+    await sendQuickReplies(message, Lang.GAMES_PICK || "اختار لعبة:", [
+      ["🎯 كويز", `${helpPrefix()}quiz`],
+      ["📋 القائمة", `${helpPrefix()}menu`],
+    ]);
   }
 );
 
