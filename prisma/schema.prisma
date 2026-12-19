@@ -1,10 +1,10 @@
-// PostgreSQL edition of the ChisatoBOT schema.
+// MySQL edition of the ChisatoBOT schema (Enzonic local MySQL).
 // MongoDB composite types (Settings, Participant, Afk, Level, UserStats, Antilink,
 // CommandUsage) are stored as JSON columns so the bot code keeps working unchanged.
 // Point DATABASE_URL at a dedicated schema, e.g. ...?schema=bonbot
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -91,8 +91,8 @@ model Admin {
 model DashboardConfig {
   id          String   @id @default(cuid())
   key         String
-  ipWhitelist String[]
-  ipBlacklist String[]
+  ipWhitelist Json
+  ipBlacklist Json
   updatedAt   DateTime @updatedAt
 }
 
