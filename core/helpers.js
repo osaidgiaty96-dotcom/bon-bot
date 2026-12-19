@@ -66,12 +66,57 @@ function uniqueTempPath(name) {
   );
 }
 
-function runFfmpeg(command, output) {
+// Every conversion in the bot goes through here, so this is where a stuck or
+// runaway ffmpeg is stopped: a timeout kills the child, and an output past the
+// cap is deleted and refused instead of being sent (a small host cannot carry it).
+const FFMPEG_TIMEOUT_MS =
+  parseInt(process.env.FFMPEG_TIMEOUT, 10) > 0 ? parseInt(process.env.FFMPEG_TIMEOUT, 10) : 120 * 1000;
+const FFMPEG_MAX_OUTPUT_MB = 60;
+
+function runFfmpeg(command, output, { timeoutMs = FFMPEG_TIMEOUT_MS } = {}) {
   return new Promise((resolve, reject) => {
-    command
-      .on("end", () => resolve(output))
-      .on("error", (err) => reject(err))
-      .save(output);
+    let settled = false;
+    let timer = null;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      fn(value);
+    };
+    const drop = () => {
+      try {
+        if (output && fs.existsSync(output)) fs.unlinkSync(output);
+      } catch (_) {}
+    };
+    try {
+      command
+        .on("end", () => {
+          let size = 0;
+          try {
+            size = output && fs.existsSync(output) ? fs.statSync(output).size : 0;
+          } catch (_) {}
+          if (size > FFMPEG_MAX_OUTPUT_MB * 1024 * 1024) {
+            drop();
+            return finish(reject, new Error(`الملف الناتج كبير بزاف (${Math.round(size / 1048576)} ميغا)`));
+          }
+          finish(resolve, output);
+        })
+        .on("error", (err) => {
+          drop();
+          finish(reject, err || new Error("ffmpeg failed"));
+        })
+        .save(output);
+    } catch (err) {
+      finish(reject, err);
+    }
+    timer = setTimeout(() => {
+      try {
+        command.kill("SIGKILL");
+      } catch (_) {}
+      drop();
+      finish(reject, new Error("التحويل خد وقت طويل ووقف"));
+    }, timeoutMs);
+    if (timer.unref) timer.unref();
   });
 }
 
