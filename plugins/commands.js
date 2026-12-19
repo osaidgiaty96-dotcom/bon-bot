@@ -373,8 +373,6 @@ Module(
     // carries a short header and the button, and the complete menu follows as one
     // long text message, which WhatsApp collapses behind "read more". Nothing is
     // ever truncated and the button is never dropped.
-    const CAPTION_MAX = 1000;
-    const fits = menuText.length <= CAPTION_MAX;
     let picture;
     try {
       const stored = mediaRef(imageSetting);
@@ -388,44 +386,60 @@ Module(
       picture = null;
       console.error("[menu] picture could not be loaded:", error.message);
     }
+    const media = picture && (Buffer.isBuffer(picture) ? picture : picture?.url ? { url: picture.url } : picture);
     const shortHeader = `${Lang.MENU_CAPTION || "القائمة"}\n_${botName} · v${botVersion}_`;
     // the buttons point at real sections: .menu <section> prints that section alone
     const sectionReplies = [
       ["📋 الأقسام", `${handlerPrefix}menu sections`],
       ["🎮 الألعاب", `${handlerPrefix}games`],
     ];
+    const hintLine =
+      Lang.MENU_SECTIONS_HINT || `اكتب ${handlerPrefix}menu والرقم، بحال ${handlerPrefix}menu 1`;
 
-    // Three steps, so nothing depends on the buttons rendering:
-    // 1. the picture, as a normal image whose caption is the menu (or a short
-    //    header when the menu is too long for a caption) - a plain image always
-    //    arrives, so the picture stays attached to the menu;
-    // 2. the quick-reply buttons, best effort, with a text fallback inside;
-    // 3. the complete menu as one text message when it did not fit the caption.
-    let sentPicture = false;
-    if (picture) {
-      const media = Buffer.isBuffer(picture) ? picture : picture?.url ? { url: picture.url } : picture;
-      try {
-        await message.client.sendMessage(message.jid, {
-          image: media,
-          caption: fits ? menuText : shortHeader,
-        });
-        sentPicture = true;
-      } catch (error) {
-        console.error("[menu] picture failed, sending text instead:", error.message);
+    if (!picked) {
+      // exactly one message: his picture, a short header, and the buttons under it.
+      // The commands themselves come only when he taps a section.
+      const ui = require("../core/ui");
+      let sentCard = false;
+      if (ui.enabled()) {
+        try {
+          await ui.sendInteractive(
+            message.client,
+            message.jid,
+            {
+              title: shortHeader,
+              footer: config.SUPPORT_GROUP || "",
+              image: media,
+              buttons: require("./utils/quick").buildButtons(sectionReplies),
+            },
+            { quoted: message.data }
+          );
+          sentCard = true;
+        } catch (error) {
+          console.error("[menu] the button card was refused, sending the text fallback:", error.message);
+        }
       }
-    }
-    if (sentPicture) {
-      await sendQuickReplies(message, Lang.MENU_PICK || "اختار من هنا 👇", sectionReplies);
-    } else {
-      // no picture: the menu rides in the text, and the actions are listed under it
-      await sendQuickReplies(message, fits ? menuText : shortHeader, sectionReplies);
-    }
-    if (!fits) {
-      try {
-        await message.client.sendMessage(message.jid, { text: menuText });
-      } catch (error) {
-        console.error("Error sending menu text:", error.message);
+      if (!sentCard) {
+        // the same content as a plain message: the picture, the numbered sections
+        // and the line that says how to open one by number
+        const fallback = `${shortHeader}\n\n${numberedText}\n\n${hintLine}`;
+        try {
+          await message.client.sendMessage(
+            message.jid,
+            media ? { image: media, caption: fallback } : { text: fallback }
+          );
+        } catch (error) {
+          console.error("[menu] text fallback failed:", error.message);
+        }
       }
+      return;
+    }
+
+    // one section: its commands, then the way back to the numbered list
+    try {
+      await message.client.sendMessage(message.jid, { text: final });
+    } catch (error) {
+      console.error("[menu] section text failed:", error.message);
     }
     if (picked) {
       // one section: the way back to the numbered list, as a button or as a line of text
