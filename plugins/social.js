@@ -14,6 +14,7 @@ const {
   gis,
   getBuffer,
 } = require("./utils");
+const { withTimeout, collectImages } = require("../core/net");
 const axios = require("axios");
 const { getString } = require("./utils/lang");
 const Lang = getString("social");
@@ -275,7 +276,7 @@ Module(
       userQuery = userQuery.match(/\bhttps?:\/\/\S+/gi)[0];
       let pinterestResult;
       try {
-        pinterestResult = await pinterestDl(userQuery);
+        pinterestResult = await withTimeout(pinterestDl(userQuery), 20000, "[pinterest] download");
       } catch (err) {
         console.error("pinterestDl error:", err?.message || err);
         return await message.sendReply(Lang.SERVER_ERROR);
@@ -301,7 +302,7 @@ Module(
       let searchQuery = userQuery.split(",")[0] || userQuery;
       let searchResults;
       try {
-        const res = await pinterestSearch(searchQuery, desiredCount);
+        const res = await withTimeout(pinterestSearch(searchQuery, desiredCount), 20000, "[pinterest] search");
         if (!res || !res.status || !Array.isArray(res.result)) {
           return await message.sendReply(Lang.PIN_NO_RESULTS);
         }
@@ -394,28 +395,30 @@ Module(
     const query = asked.split(",")[0].trim();
 
     await message.sendReply(Lang.PIN10_SEARCHING.format(query));
+    // the search itself gets a ceiling: three image engines in a row can hold the
+    // reply for a minute, which reads as a hang on his phone
     let found = [];
+    let slow = false;
     try {
-      found = await gis(query, 30);
+      found = await withTimeout(gis(query, 30), 20000, "[pin] search");
     } catch (error) {
+      slow = /timed out/i.test(String(error.message));
       console.error("[pin] search failed:", error.message);
     }
     if (!Array.isArray(found) || !found.length) {
+      // a timeout says so, instead of pretending the search found nothing
+      if (slow) return await message.sendReply(Lang.PIN10_SLOW || Lang.PIN10_NONE.format(query));
       return await message.sendReply(Lang.PIN10_NONE.format(query));
     }
 
-    // only keep what really is a picture, so nothing broken lands in the album
-    const picked = [];
-    for (const url of found) {
-      if (picked.length >= 10) break;
-      try {
-        const buffer = await getBuffer(url);
-        if (!isJpegOrPng(buffer)) continue;
-        picked.push({ url, buffer });
-      } catch (error) {
-        // a dead link is not an error for him: try the next result
-      }
-    }
+    // only keep what really is a picture, so nothing broken lands in the album.
+    // Parallel, with a deadline: one slow host can no longer hold the whole reply.
+    const picked = await collectImages(found, 10, {
+      deadlineMs: 25000,
+      perImageMs: 8000,
+      concurrency: 5,
+      validate: isJpegOrPng,
+    });
     if (!picked.length) {
       return await message.sendReply(Lang.PIN10_NONE.format(query));
     }

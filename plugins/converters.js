@@ -18,6 +18,7 @@ const {
 } = require("./utils");
 const config = require("../config");
 const { runFfmpeg } = require("../core/helpers");
+const { withTimeout, collectImages } = require("../core/net");
 const { sendZap, sendSpoiler } = require("../core/session/features/new-media");
 const { getFullMessage } = require("../core/store");
 const { ReplyMessage } = require("../core/constructors");
@@ -102,19 +103,22 @@ Module(
     let count = clampInt(splitInput[1], 1, 10, 5);
     await message.send(Lang.SEARCHING_FOR_IMAGES.format(count));
 
-    const results = await gis(splitInput[0], count * 3);
-    if (results.length < 1) return await message.send(Lang.NO_RESULTS_FOUND);
-
-    const imagesToSend = [];
-    for (let i = 0; i < results.length && imagesToSend.length < count; i++) {
-      try {
-        const imageBuffer = await getBuffer(results[i]);
-        if (!isJpegOrPng(imageBuffer)) throw new Error("not a jpeg/png");
-        imagesToSend.push({ image: imageBuffer });
-      } catch (e) {
-        console.log(`Failed to buffer image ${i + 1}:`, e.message);
-      }
+    let results = [];
+    try {
+      results = await withTimeout(gis(splitInput[0], count * 3), 20000, "[img] search");
+    } catch (e) {
+      console.error("[img] search failed:", e.message);
     }
+    if (!Array.isArray(results) || results.length < 1) return await message.send(Lang.NO_RESULTS_FOUND);
+
+    // parallel with a deadline, so a slow image host cannot stall the reply
+    const collected = await collectImages(results, count, {
+      deadlineMs: 25000,
+      perImageMs: 8000,
+      concurrency: 5,
+      validate: isJpegOrPng,
+    });
+    const imagesToSend = collected.map((c) => ({ image: c.buffer }));
 
     if (imagesToSend.length === 0) {
       return await message.send(Lang.FAILED_TO_DOWNLOAD_ANY_IMAGES);
