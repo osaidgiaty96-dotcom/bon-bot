@@ -498,8 +498,8 @@ export class Client extends EventEmitter {
                 this.logger.warn(`WhatsApp connection closed (${reason}): ${lastDisconnect?.error?.message || "Unknown error"}`);
                 switch (reason) {
                     case DisconnectReason.restartRequired:
-                        this.logger.status(`${reason}`, "Restart required — restarting the process for a clean socket.");
-                        setTimeout(() => process.exit(0), 300);
+                        this.logger.status(`${reason}`, "Restart required — holding this pairing code for 180s before a restart.");
+                        setTimeout(() => process.exit(0), 180000);
                         break;
                     case DisconnectReason.connectionReplaced:
                         this.logger.status(`${reason}`, "Connection Replaced! Another session is using this number. Auto-reconnect stopped to avoid a session conflict.");
