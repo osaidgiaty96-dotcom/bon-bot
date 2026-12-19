@@ -23,7 +23,7 @@ const {
 const toMB = (bytes) => Math.round(bytes / 1024 / 1024);
 
 // which build is actually running: the deploy path is checked against this
-const BUILD = "2026-12-19 18:00 heart+inlog";
+const BUILD = "2026-12-19 18:07 short-menu";
 
 function buildStatus(manager) {
   const mem = process.memoryUsage();

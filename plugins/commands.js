@@ -97,6 +97,69 @@ const SECTION_EMOJI = {
 
 const category = (use) => Lang[`CAT_${use.toUpperCase()}`] || use;
 
+// A list row and a command line only have room for two words: his words, not a
+// sentence. The curated ones are the commands he actually uses; everything else
+// is cut down from its own description so no line turns into a paragraph.
+const SHORT_DESC = {
+  menu: "قائمة الأوامر",
+  help: "مساعدة",
+  info: "تفاصيل الأمر",
+  play: "تحميل أغنية",
+  song: "أغنية",
+  video: "فيديو",
+  ytmp3: "أغنية MP3",
+  ytmp4: "فيديو MP4",
+  instagram: "من إنستغرام",
+  facebook: "من فيسبوك",
+  tiktok: "من تيك توك",
+  twitter: "من تويتر",
+  spotify: "من سبوتيفاي",
+  sticker: "ستيكر",
+  take: "ستيكر من صورة",
+  toimg: "صورة من ستيكر",
+  ai: "ذكاء اصطناعي",
+  chatbot: "شات بوت",
+  pin: "بينتريس",
+  settings: "الإعدادات",
+  dev: "المطور",
+  channel: "القناة",
+  alive: "اختبار الحياة",
+  ping: "السرعة",
+  games: "الألعاب",
+  pdf: "PDF",
+  tts: "صوت",
+  vv: "فتح المشاهدة مرة",
+  tagall: "منشن الكل",
+  kick: "طرد عضو",
+  add: "إضافة عضو",
+  promote: "ترقية عضو",
+  demote: "تنزيل عضو",
+  mute: "كتم المجموعة",
+  unmute: "فتح المجموعة",
+  antilink: "حماية الروابط",
+  restart: "إعادة التشغيل",
+  update: "تحديث البوت",
+};
+// one clause, at most three words, never longer than the room in a row
+function tinyDesc(text) {
+  let t = String(text || "")
+    .replace(/[*_`~]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.۔]+$/, "");
+  if (!t) return "";
+  t = t.split(/[،:؛()\[\]]|\s[-–—]\s/)[0].trim();
+  const words = t.split(" ").filter(Boolean).slice(0, 3);
+  t = words.join(" ");
+  return t.length > 30 ? t.slice(0, 29).trim() + "…" : t;
+}
+const shortDesc = (name, desc) => SHORT_DESC[String(name || "").toLowerCase()] || tinyDesc(desc);
+// a list row title is cut at 24 characters by WhatsApp, so it is cut here first
+const rowTitle = (text) => {
+  const t = String(text || "").replace(/\s+/g, " ").trim();
+  return t.length > 24 ? t.slice(0, 23).trim() + "…" : t;
+};
+
 
 const formatUsage = (name, usage) => {
   const p = helpPrefix();
@@ -358,11 +421,14 @@ Module(
     const sectionBlock = (n) => {
       const rows = cmd_obj[n].map((x) => {
         const name = x.trim();
-        const desc = descByName[name];
-        return `${RLM}✦ ${handlerPrefix}${name}${desc ? ` — _${desc}_` : ""}`;
+        const desc = shortDesc(name, descByName[name]);
+        // the command stays whole and Latin, the Arabic sits to its right
+        return `${RLM}${handlerPrefix}${name}${desc ? ` · ${desc}` : ""}`;
       });
       const count = rows.length;
-      return `${RLM}📂 *${category(n)}* (${arCount(count, "أمر واحد", "أمران", "أوامر", "أمر")})\n\n${rows.join("\n")}`;
+      const emoji = SECTION_EMOJI[n] || "📂";
+      const countWord = arCount(count, "أمر واحد", "أمران", "أوامر", "أمر");
+      return `${RLM}${emoji} *${category(n)}* · ${countWord}\n\n${rows.join("\n")}`;
     };
     // the sections, numbered, so a number always identifies one: he taps a
     // button when the buttons render, and types the number when they do not
@@ -373,7 +439,7 @@ Module(
       count: (cmd_obj[n] || []).length,
     }));
     const numberedText = numbered
-      .map((sec) => `${sec.index}. ${sec.title} (${sec.count})`)
+      .map((sec) => `${SECTION_EMOJI[sec.name] || "📂"} ${sec.index}. ${sec.title} · ${sec.count}`)
       .join("\n");
     // .menu sections -> the numbered list; .menu 3 or .menu download -> that section
     const asked = String(match?.[1] || "").trim().toLowerCase();
@@ -381,7 +447,7 @@ Module(
     if (asked === "rest" || asked === "باقي") {
       const tail = numbered.length > 10 ? numbered.slice(9) : [];
       return await message.client.sendMessage(message.jid, {
-        text: tail.map((sec) => `${sec.index}. ${sec.title} — ${handlerPrefix}menu ${sec.index}`).join("\n"),
+        text: tail.map((sec) => `${SECTION_EMOJI[sec.name] || "📂"} ${sec.index}. ${sec.title} · ${handlerPrefix}menu ${sec.index}`).join("\n"),
       });
     }
     // the sections screen: one list message whose single button opens the sheet,
@@ -392,14 +458,14 @@ Module(
       const head = numbered.length > limit ? numbered.slice(0, limit - 1) : numbered;
       const rest = numbered.slice(head.length);
       const rows = head.map((sec) => ({
-        title: `${SECTION_EMOJI[sec.name] || "✦"} ${sec.index}. ${sec.title}`,
-        description: `${sec.count} ${Lang.MENU_COMMANDS_WORD || "أمر"}`,
+        title: rowTitle(`${SECTION_EMOJI[sec.name] || "✦"} ${sec.index}. ${sec.title}`),
+        description: arCount(sec.count, "أمر واحد", "أمران", "أوامر", "أمر"),
         id: `${handlerPrefix}menu ${sec.index}`,
       }));
       if (rest.length) {
         rows.push({
-          title: `➕ ${Lang.MENU_SECTIONS_REST || "باقي الأقسام"}`,
-          description: `${rest.length} ${Lang.MENU_COMMANDS_WORD || "أمر"}`,
+          title: rowTitle(`➕ ${Lang.MENU_SECTIONS_REST || "باقي الأقسام"}`),
+          description: arCount(rest.length, "قسم واحد", "قسمان", "أقسام", "قسم"),
           id: `${handlerPrefix}menu rest`,
         });
       }
@@ -529,8 +595,8 @@ Module(
         .slice(0, 10)
         .map((sec) => ({
           id: `${handlerPrefix}menu ${sec.index}`,
-          title: `${SECTION_EMOJI[sec.name] || "✦"} ${sec.index}. ${sec.title}`,
-          description: `${sec.count} ${Lang.MENU_COMMANDS_WORD || "أمر"}`,
+          title: rowTitle(`${SECTION_EMOJI[sec.name] || "✦"} ${sec.index}. ${sec.title}`),
+          description: arCount(sec.count, "أمر واحد", "أمران", "أوامر", "أمر"),
         }));
       const buttons = [
         {
