@@ -73,7 +73,8 @@
       "CAT_UTILITY": "أدوات",
       "CAT_WHATSAPP": "واتساب",
       "CAT_GAME": "ألعاب",
-      "MENU_CAPTION": "قائمة الأوامر"
+      "MENU_CAPTION": "قائمة الأوامر",
+      "MENU_CHANNEL": "قناة البوت"
     },
     "start_message": {
       "UPDATED": "*_تمّ تحديث 𝑩𝑶𝑵 𝑩𝑶𝑻 إلى v{}!_*",

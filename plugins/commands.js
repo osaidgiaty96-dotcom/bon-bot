@@ -18,21 +18,18 @@ const { parseAliveMessage, sendAliveMessage } = require("./utils/alive-parser");
 const { getString } = require("./utils/lang");
 const Lang = getString("commands");
 
-// the channel link sits at the bottom of the menu and as a real button
-async function sendChannelButtons(message, prefix) {
+// a single channel button under the menu, as a real tap target
+async function sendChannelButton(message) {
   if (!config.SUPPORT_GROUP) return;
   if (!require("../core/ui").enabled()) return;
   try {
     await message.sendButtons({
-      text: config.BOT_NAME || "BON BOT",
+      text: Lang.MENU_CHANNEL || "قناة البوت",
       footer: config.SUPPORT_GROUP,
-      buttons: [
-        { text: "قناة البوت", url: config.SUPPORT_GROUP },
-        { text: "الإعدادات", id: `${prefix}settings` },
-      ],
+      buttons: [{ text: Lang.MENU_CHANNEL || "قناة البوت", url: config.SUPPORT_GROUP }],
     });
   } catch (error) {
-    console.error("[menu] channel buttons failed:", error.message);
+    console.error("[menu] channel button failed:", error.message);
   }
 }
 const category = (use) => Lang[`CAT_${use.toUpperCase()}`] || use;
@@ -349,7 +346,7 @@ Module(
       console.error("[menu] picture skipped:", error.message);
     }
     // 3. The channel and settings buttons.
-    await sendChannelButtons(message, handlerPrefix);
+    await sendChannelButton(message);
   }
 );
 Module(

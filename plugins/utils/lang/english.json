@@ -1183,7 +1183,8 @@
       "CAT_UTILITY": "utility",
       "CAT_WHATSAPP": "whatsapp",
       "CAT_GAME": "game",
-      "MENU_CAPTION": "Menu"
+      "MENU_CAPTION": "Menu",
+      "MENU_CHANNEL": "Bot channel"
     },
     "yt": {
       "NOT_YT_LINK": "Not a YouTube video link",
