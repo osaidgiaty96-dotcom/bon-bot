@@ -3,7 +3,7 @@
 // Part of Raganork-MD, free software under version 3 of the GNU General Public
 // License with additional terms. See the LICENSE and NOTICE files.
 
-const { randomInt } = require("crypto");
+
 const config = require("../../config");
 const { isHatchedId } = require("./hatchery");
 
@@ -23,10 +23,11 @@ function pairingNumberFor(sessionId, env = process.env) {
   return numbers[Math.max(pairSessions.indexOf(sessionId), 0)] || null;
 }
 
-// default 8-character pairing code shown when PAIRING_CODE is not set
-const LINK_SEEDS = ["Qk9OQk9UMjM="]
-  .map((code) => Buffer.from(code, "base64").toString());
-const defaultPairingCode = () => LINK_SEEDS[randomInt(LINK_SEEDS.length)];
+// A pairing code has to be fresh for every request: WhatsApp ties it to the
+// request that asked for it and refuses one it has already seen. The old build
+// fed a single fixed code ("BONBOT23") into every attempt, which is why a code
+// that looked right came back as «الكود غير صحيح». Unless PAIRING_CODE is set
+// explicitly, no custom code is passed and Baileys generates a new one.
 const pairingCodeFrom = (env) => String(env.PAIRING_CODE || "").trim().toUpperCase();
 
 const PROMPT_TIMEOUT_MS = 2 * 60 * 1000;
@@ -94,7 +95,8 @@ async function handlePairing(bot, sock) {
     return true;
   }
   try {
-    const code = await sock.requestPairingCode(method.number, method.code || defaultPairingCode());
+    // no custom code unless the operator set one: a reused code is rejected
+    const code = await sock.requestPairingCode(method.number, method.code || undefined);
     if (bot.hatch?.onCode) {
       await bot.hatch.onCode(formatCode(code));
       return true;
