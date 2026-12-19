@@ -51,6 +51,14 @@ function createServer(manager) {
     } else if (path === "/status") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify(buildStatus(manager)));
+    } else if (path === "/admin" || path.startsWith("/admin/")) {
+      require("../plugins/admin-page")
+        .serve(req, res)
+        .catch((error) => {
+          console.error("[admin] page failed:", error.message);
+          if (!res.headersSent) res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+          res.end("خطأ في الصفحة");
+        });
     } else if (!handleRoute(req, res, manager)) {
       res.writeHead(200, { "Content-Type": "text/plain" });
       res.end("BON BOT is running!");
@@ -117,6 +125,8 @@ async function boot() {
   await require("./handler").ready;
 
   const manager = new BotManager();
+  // the control page reads connection state from here
+  global.__bonBotManager = manager;
   let server = null;
   // first, so no page runs while the database closes
   lifecycle.onShutdown(() => closeServer(server));

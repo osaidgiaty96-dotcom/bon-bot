@@ -232,96 +232,119 @@ renderDash();
 
 const MAXMB = Math.round((MAX_MEDIA_BYTES || 8 * 1024 * 1024) / 1048576);
 
-Module(
-  {
-    http: true,
-    on: "/admin/*",
-    method: ["GET", "POST"],
-    maxBody: 12,
-    public: true,
-    allAccounts: true,
-  },
-  async (req, res, { bots }) => {
-    const path = String(req.path || "").replace(/\/+$/, "") || "/admin";
-
-    if (!ready()) {
-      return send(res, 503, "Set ADMIN_PASSWORD (at least 8 characters) in the server environment to use this page.", "text/plain; charset=utf-8");
-    }
-
-    if (path === "/admin" && req.method === "GET") {
-      return send(res, 200, page());
-    }
-
-    if (path === "/admin/login" && req.method === "POST") {
-      const given = String(req.body?.password || "");
-      const wanted = password();
-      const same = given.length === wanted.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(wanted));
-      if (!same) return json(res, 401, { ok: false, error: "كلمة سر خاطئة" });
-      return json(res, 200, { ok: true }, {
-        "Set-Cookie": `${COOKIE}=${issue()}; Path=/admin; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(WEEK_MS / 1000)}`,
-      });
-    }
-
-    if (path === "/admin/logout" && req.method === "POST") {
-      return json(res, 200, { ok: true }, {
-        "Set-Cookie": `${COOKIE}=; Path=/admin; HttpOnly; SameSite=Lax; Max-Age=0`,
-      });
-    }
-
-    if (!authed(req)) return json(res, 401, { ok: false, error: "سجّل الدخول أولًا" });
-
-    if (path === "/admin/state" && req.method === "GET") {
-      return json(res, 200, botState(bots));
-    }
-
-    if (path === "/admin/logs" && req.method === "GET") {
-      const lines = Math.min(Math.max(Number(req.query?.lines) || 200, 20), 500);
-      const out = getLogs("out", lines);
-      const err = getLogs("err", lines);
-      return json(res, 200, { text: redact(`${out.text}\n${err.text}`.trim()) });
-    }
-
-    if (path === "/admin/settings" && req.method === "POST") {
-      const body = req.body || {};
-      try {
-        const info = String(config.BOT_INFO || "").split(";");
-        const name = String(body.name ?? info[0] ?? "").trim();
-        const owner = String(body.owner ?? info[1] ?? "").trim();
-        const image = info[2] || "default";
-        if (name || owner) await setVar("BOT_INFO", `${name || info[0] || "BON BOT"};${owner};${image}`);
-        const handlers = String(body.handlers ?? "").trim();
-        if (handlers && handlers !== String(config.HANDLERS || "")) await setVar("HANDLERS", handlers);
-        const mode = String(body.mode ?? "").trim().toLowerCase();
-        if (mode === "public" || mode === "private") await setVar("MODE", mode);
-        const channel = String(body.channel ?? "").trim();
-        if (channel && channel !== String(config.SUPPORT_GROUP || "")) await setVar("SUPPORT_GROUP", channel);
-        return json(res, 200, { ok: true });
-      } catch (error) {
-        console.error("[admin] settings failed:", error.message);
-        return json(res, 500, { ok: false, error: "فشل الحفظ" });
-      }
-    }
-
-    if (path === "/admin/image" && req.method === "POST") {
-      const raw = Buffer.isBuffer(req.rawBody) ? req.rawBody : Buffer.from(req.rawBody || "");
-      const type = String(req.headers["content-type"] || "");
-      const isImage = /^image\/(png|jpe?g|webp)/i.test(type) || ["ffd8ff", "89504e", "52494646"].includes(raw.subarray(0, 4).toString("hex").slice(0, 6));
-      if (!raw.length || !isImage) return json(res, 400, { ok: false, error: "ليست صورة" });
-      if (raw.length > MAX_MEDIA_BYTES) return json(res, 413, { ok: false, error: "الصورة كبيرة" });
-      try {
-        const ref = await saveMedia("bot-image", raw, type.split(";")[0] || "image/jpeg");
-        const info = String(config.BOT_INFO || "").split(";");
-        info[2] = ref;
-        await setVar("BOT_INFO", info.join(";"));
-        return json(res, 200, { ok: true });
-      } catch (error) {
-        console.error("[admin] image failed:", error.message);
-        return json(res, 500, { ok: false, error: "فشل حفظ الصورة" });
-      }
-    }
-
-    return json(res, 404, { ok: false, error: "not found" });
+// Served straight from the bot's own web server (see core/app.js): the page must
+// work even if the route registry changes underneath it.
+async function readBody(req, limitBytes) {
+  if (req.method !== "POST") return null;
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limitBytes) throw new Error("too large");
+    chunks.push(chunk);
   }
-);
+  const raw = Buffer.concat(chunks);
+  const type = String(req.headers["content-type"] || "");
+  if (/json/i.test(type)) {
+    try {
+      return { raw, body: raw.length ? JSON.parse(raw.toString("utf8")) : {} };
+    } catch {
+      return { raw, body: {} };
+    }
+  }
+  return { raw, body: raw };
+}
+
+async function serve(req, res) {
+  const url = new URL(`http://localhost${req.url || "/admin"}`);
+  const path = url.pathname.replace(/\/+$/, "") || "/admin";
+  const query = Object.fromEntries(url.searchParams);
+  let payload = null;
+  try {
+    payload = await readBody(req, 12 * 1024 * 1024);
+  } catch {
+    return json(res, 413, { ok: false, error: "الملف كبير" });
+  }
+
+  if (!ready()) {
+    return send(res, 503, "Set ADMIN_PASSWORD (at least 8 characters) in the server environment to use this page.", "text/plain; charset=utf-8");
+  }
+
+  if (path === "/admin" && req.method === "GET") {
+    return send(res, 200, page());
+  }
+
+  if (path === "/admin/login" && req.method === "POST") {
+    const given = String(payload?.body?.password || "");
+    const wanted = password();
+    const same = given.length === wanted.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(wanted));
+    if (!same) return json(res, 401, { ok: false, error: "كلمة سر خاطئة" });
+    return json(res, 200, { ok: true }, {
+      "Set-Cookie": `${COOKIE}=${issue()}; Path=/admin; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(WEEK_MS / 1000)}`,
+    });
+  }
+
+  if (path === "/admin/logout" && req.method === "POST") {
+    return json(res, 200, { ok: true }, {
+      "Set-Cookie": `${COOKIE}=; Path=/admin; HttpOnly; SameSite=Lax; Max-Age=0`,
+    });
+  }
+
+  if (!authed(req)) return json(res, 401, { ok: false, error: "سجّل الدخول أولًا" });
+
+  if (path === "/admin/state" && req.method === "GET") {
+    return json(res, 200, botState(global.__bonBotManager));
+  }
+
+  if (path === "/admin/logs" && req.method === "GET") {
+    const lines = Math.min(Math.max(Number(query.lines) || 200, 20), 500);
+    const out = getLogs("out", lines);
+    const err = getLogs("err", lines);
+    return json(res, 200, { text: redact(`${out.text}\n${err.text}`.trim()) });
+  }
+
+  if (path === "/admin/settings" && req.method === "POST") {
+    const body = payload?.body || {};
+    try {
+      const info = String(config.BOT_INFO || "").split(";");
+      const name = String(body.name ?? info[0] ?? "").trim();
+      const owner = String(body.owner ?? info[1] ?? "").trim();
+      const image = info[2] || "default";
+      if (name || owner) await setVar("BOT_INFO", `${name || info[0] || "BON BOT"};${owner};${image}`);
+      const handlers = String(body.handlers ?? "").trim();
+      if (handlers && handlers !== String(config.HANDLERS || "")) await setVar("HANDLERS", handlers);
+      const mode = String(body.mode ?? "").trim().toLowerCase();
+      if (mode === "public" || mode === "private") await setVar("MODE", mode);
+      const channel = String(body.channel ?? "").trim();
+      if (channel && channel !== String(config.SUPPORT_GROUP || "")) await setVar("SUPPORT_GROUP", channel);
+      return json(res, 200, { ok: true });
+    } catch (error) {
+      console.error("[admin] settings failed:", error.message);
+      return json(res, 500, { ok: false, error: "فشل الحفظ" });
+    }
+  }
+
+  if (path === "/admin/image" && req.method === "POST") {
+    const raw = Buffer.isBuffer(payload?.raw) ? payload.raw : Buffer.alloc(0);
+    const head = raw.subarray(0, 4).toString("hex");
+    const isImage = ["ffd8ff", "89504e47", "52494646"].some((sig) => head.startsWith(sig));
+    if (!raw.length || !isImage) return json(res, 400, { ok: false, error: "ليست صورة" });
+    if (raw.length > MAX_MEDIA_BYTES) return json(res, 413, { ok: false, error: "الصورة كبيرة" });
+    try {
+      const ref = await saveMedia("bot-image", raw, String(req.headers["content-type"] || "image/jpeg").split(";")[0]);
+      const info = String(config.BOT_INFO || "").split(";");
+      info[2] = ref;
+      await setVar("BOT_INFO", info.join(";"));
+      return json(res, 200, { ok: true });
+    } catch (error) {
+      console.error("[admin] image failed:", error.message);
+      return json(res, 500, { ok: false, error: "فشل حفظ الصورة" });
+    }
+  }
+
+  return json(res, 404, { ok: false, error: "not found" });
+}
+
+module.exports = { serve };
 
 console.log("[admin] control page ready at /admin");
