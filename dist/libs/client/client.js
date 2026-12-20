@@ -26,6 +26,7 @@ import { logger } from "../../core/logger/index.js";
 import { User as UserDatabase, Group as GroupDatabase } from "../database/index.js";
 import { MessageContextBuilder } from "../../modules/handlers/message/message-context.builder.js";
 import { BOT } from "../../core/branding.js";
+import { pairingPolicy } from "./pairing-policy.js";
 let tryConnect = 0;
 const RECONNECT_BASE_DELAY_MS = 2000;
 const RECONNECT_MAX_DELAY_MS = 60000;
@@ -393,17 +394,24 @@ export class Client extends EventEmitter {
             (await useSingleAuthState(Database))) ||
             (await useMultiAuthState(Database));
         const PAIR_FLAG = "./.pairing.json";
-        let pairPending = false;
-        try {
-            const pj = JSON.parse(fs.readFileSync(PAIR_FLAG, "utf-8"));
-            if (pj && pj.at && Date.now() - pj.at < 600000) {
-                pairPending = true;
-                this.logger.status("pairing", `Pending pairing code from ${Math.round((Date.now() - pj.at) / 1000)}s ago — reusing it.`);
-            }
+        let pairMarker = null;
+        try { pairMarker = JSON.parse(fs.readFileSync(PAIR_FLAG, "utf-8")); } catch (e) { }
+        const policy = pairingPolicy({
+            creds: state.creds,
+            marker: pairMarker,
+            pairingNumber: process.env.PAIRING_NUMBER,
+        });
+        let pairPending = policy.action === "reuse-creds" || policy.action === "reuse-marker";
+        if (policy.action === "reuse-creds") {
+            this.logger.status("pairing", "A pairing attempt is stored in the session (number + code) — reusing it, NOT clearing the session and NOT requesting a new code.");
+            if (policy.code) this.logger.status("pairing", `Pairing code already issued and still pending: ${String(policy.code).match(/.{1,4}/g)?.join("-") || policy.code}`);
         }
-        catch (e) { }
-        if (!pairPending && state.creds.me?.id && !state.creds.registered) {
-            this.logger.connect("Clearing incomplete session from previous pairing attempt...");
+        else if (policy.action === "reuse-marker") {
+            this.logger.status("pairing", "A pairing attempt was made moments ago — reusing the session, not requesting a new code.");
+            if (policy.code) this.logger.status("pairing", `Pairing code already issued and still pending: ${String(policy.code).match(/.{1,4}/g)?.join("-") || policy.code}`);
+        }
+        else if (policy.action === "request-new" && policy.clear) {
+            this.logger.connect("Clearing a stale unregistered session (no pending code in it) before requesting a new one...");
             await clearState();
             ({ state, saveCreds, clearState } =
                 (this.socketConfig?.session === "single" &&
@@ -417,9 +425,9 @@ export class Client extends EventEmitter {
             if (pairPending) {
                 this.logger.status("pairing", "Waiting for the pending code to be entered on the phone — not requesting a new one.");
             }
-            else if (process.env.PAIRING_NUMBER) {
+            else if (policy.action === "request-new") {
                 pairMode = true;
-                pairingPhoneNumber = process.env.PAIRING_NUMBER.replace(/[^0-9]/g, "");
+                pairingPhoneNumber = policy.phone;
                 try { fs.writeFileSync(PAIR_FLAG, JSON.stringify({ phone: pairingPhoneNumber, at: Date.now() })); } catch (e) { }
             }
             else {
@@ -466,6 +474,7 @@ export class Client extends EventEmitter {
                     const code = await _requestPairingCode(pairingPhoneNumber, BOT.pairingCode);
                     const formattedCode = code?.match(/.{1,4}/g)?.join("-") || code;
                     this.logger.connect("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+                    try { fs.writeFileSync(PAIR_FLAG, JSON.stringify({ phone: pairingPhoneNumber, at: Date.now(), code })); } catch (e) { }
                     this.logger.connect(`Pairing Code : ${formattedCode}`);
                     this.logger.connect("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
                     this.logger.connect("Open WhatsApp > Linked Devices > Link with phone number");
@@ -491,8 +500,9 @@ export class Client extends EventEmitter {
                 }
                 catch (error) {
                     this.logger.warn(`Reconnect failed: ${error instanceof Error ? error.message : String(error)}`);
+                    this.logger.warn(`Reconnect stack: ${(error && (error.stack || error.message)) || String(error)}`);
                     this.reconnectTimer = null;
-                    if (tryConnect >= 5) {
+                    if (tryConnect >= 3) {
                         this.logger.warn("Reconnect kept failing — restarting the process for a clean socket.");
                         setTimeout(() => process.exit(0), 300);
                         return;
@@ -522,8 +532,8 @@ export class Client extends EventEmitter {
                 this.logger.warn(`WhatsApp connection closed (${reason}): ${lastDisconnect?.error?.message || "Unknown error"}`);
                 switch (reason) {
                     case DisconnectReason.restartRequired:
-                        this.logger.status(`${reason}`, "Restart required — restarting the process; the pending code is kept and NOT re-requested.");
-                        setTimeout(() => process.exit(0), 300);
+                        this.logger.status(`${reason}`, "Restart required after the pairing request — reconnecting in-process with the SAME stored session so the code stays valid.");
+                        scheduleReconnect(`${reason}`, { backoff: false });
                         break;
                     case DisconnectReason.connectionReplaced:
                         this.logger.status(`${reason}`, "Connection Replaced! Another session is using this number. Auto-reconnect stopped to avoid a session conflict.");
@@ -706,6 +716,12 @@ export class Client extends EventEmitter {
                 delete Chisato[key];
                 continue;
             }
+            // Never let the socket's own lifecycle methods shadow ours: copying
+            // `connect` here made this.connect() call the (already destroyed)
+            // socket's connect on the next reconnect, which throws
+            // "The socket was destroyed".
+            if (["connect", "end", "logout"].includes(key))
+                continue;
             this[key] = Chisato[key];
             if (!["ev", "ws"].includes(key))
                 delete Chisato[key];
